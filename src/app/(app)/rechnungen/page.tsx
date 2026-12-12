@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Download } from "lucide-react";
+import { Download, FileCode } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { requireOrgId } from "@/lib/session";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -24,7 +24,11 @@ export default async function RechnungenPage() {
     prisma.invoice.findMany({
       where: { organizationId },
       orderBy: { issuedAt: "desc" },
-      include: { order: { include: { customer: true } }, correction: true },
+      include: {
+        order: { include: { customer: true } },
+        correction: true,
+        document: { select: { createdAt: true } },
+      },
     }),
     prisma.order.findMany({
       where: { organizationId, status: { not: "STORNIERT" }, invoices: { none: { correctsInvoiceId: null } } },
@@ -32,6 +36,15 @@ export default async function RechnungenPage() {
       include: { customer: true, items: true, voucherRedemptions: true },
     }),
   ]);
+
+  const org = await prisma.organization.findUniqueOrThrow({ where: { id: organizationId } });
+  const sellerMissing = [
+    !org.addressLine1 && "Straße",
+    !org.postalCode && "PLZ",
+    !org.city && "Ort",
+    !org.taxId && "Steuernummer/USt-ID",
+    !org.iban && "IBAN",
+  ].filter(Boolean);
 
   const latestInvoiceIdByOrder = new Map<string, string>();
   for (const inv of invoices) {
@@ -45,9 +58,15 @@ export default async function RechnungenPage() {
       <div>
         <h1 className="text-2xl font-semibold">Rechnungen</h1>
         <p className="text-muted-foreground text-sm">
-          Rechnungen aus Bestellungen erstellen und herunterladen
+          Rechnungen aus Bestellungen erstellen und als ZUGFeRD-E-Rechnung herunterladen
         </p>
       </div>
+
+      {sellerMissing.length > 0 && (
+        <p className="border-destructive/50 text-destructive rounded-md border p-3 text-sm">
+          Noch keine E-Rechnungen möglich. Es fehlen: {sellerMissing.join(", ")}.
+        </p>
+      )}
 
       <Card>
         <CardHeader>
@@ -118,6 +137,11 @@ export default async function RechnungenPage() {
                     <TableRow key={inv.id}>
                       <TableCell className="font-medium">
                         {inv.number}
+                        {inv.document && (
+                          <Badge variant="outline" className="ml-2">
+                            E-Rechnung
+                          </Badge>
+                        )}
                         {inv.correctsInvoiceId && (
                           <Badge variant="secondary" className="ml-2">
                             Korrektur
@@ -135,7 +159,16 @@ export default async function RechnungenPage() {
                         <div className="flex justify-end gap-1">
                           {canReissue && <ReissueInvoiceButton orderId={inv.orderId} />}
                           {isActive && <CorrectionInvoiceButton invoiceId={inv.id} />}
+                          <a
+                            href={`/rechnungen/${inv.id}/xml`}
+                            title="XML der E-Rechnung"
+                            target="_blank"
+                            className="text-muted-foreground hover:text-foreground flex items-center px-2"
+                          >
+                            <FileCode className="h-4 w-4" />
+                          </a>
                           <Link
+                            title="PDF (ZUGFeRD)"
                             href={`/rechnungen/${inv.id}/pdf`}
                             target="_blank"
                             className="text-muted-foreground hover:text-foreground flex items-center px-2"
