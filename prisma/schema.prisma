@@ -78,6 +78,10 @@ model Organization {
   email          String?
   phone          String?
   taxId          String?
+  iban             String?
+  bic              String?
+  bankAccountName  String?
+  paymentTermDays  Int     @default(14)
   taxMode        TaxMode  @default(KLEINUNTERNEHMER)
   vatRatePercent Decimal  @default(19) @db.Decimal(5, 2)
   electricityPricePerKwh Decimal @default(0.28) @db.Decimal(10, 4)
@@ -112,6 +116,7 @@ model Organization {
   shippingOptions ShippingOption[]
   coupons       Coupon[]
   giftVouchers  GiftVoucher[]
+  incomingInvoices IncomingInvoice[]
 }
 
 model User {
@@ -406,8 +411,44 @@ model Invoice {
   correctsInvoiceId String?      @unique
   correctsInvoice   Invoice?     @relation("InvoiceCorrection", fields: [correctsInvoiceId], references: [id])
   correction        Invoice?     @relation("InvoiceCorrection")
+  document          InvoiceDocument?
 
   @@unique([organizationId, number])
   @@index([organizationId])
   @@index([orderId])
+}
+
+// Die beim Ausstellen erzeugte E-Rechnung. Wird nie neu erzeugt, damit eine
+// ausgestellte Rechnung sich nicht durch spätere Stammdaten-Änderungen ändert.
+model InvoiceDocument {
+  invoiceId String   @id
+  invoice   Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  data      Json
+  pdf       Bytes
+  xml       String
+  createdAt DateTime @default(now())
+}
+
+// Eingangsrechnungen: Die Originaldatei wird unverändert aufbewahrt.
+model IncomingInvoice {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  fileName       String
+  mimeType       String
+  fileData       Bytes
+  sha256         String
+  format         String
+  xml            String?
+  sellerName     String?
+  invoiceNumber  String?
+  issueDate      DateTime?
+  dueDate        DateTime?
+  totalGross     Decimal?     @db.Decimal(12, 2)
+  currency       String?
+  paidAt         DateTime?
+  receivedAt     DateTime     @default(now())
+
+  @@unique([organizationId, sha256])
+  @@index([organizationId])
 }

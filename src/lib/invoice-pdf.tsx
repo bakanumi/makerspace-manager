@@ -1,5 +1,17 @@
-import { Document, Page, Text, View, StyleSheet, Image } from "@react-pdf/renderer";
+import path from "path";
+import { Document, Page, Text, View, StyleSheet, Image, Font } from "@react-pdf/renderer";
 import { isHexColor } from "@/lib/color-names";
+
+// Eingebettete Schrift: PDF/A (ZUGFeRD) erlaubt die PDF-Standardschriften nicht.
+const fontDir = path.join(process.cwd(), "node_modules", "dejavu-fonts-ttf", "ttf");
+Font.register({
+  family: "DejaVu",
+  fonts: [
+    { src: path.join(fontDir, "DejaVuSans.ttf") },
+    { src: path.join(fontDir, "DejaVuSans-Bold.ttf"), fontWeight: 700 },
+  ],
+});
+Font.registerHyphenationCallback((word) => [word]);
 
 const accentByTemplate = {
   STANDARD: "#1a1a1a",
@@ -10,7 +22,11 @@ const fmt = (n: number) =>
   new Intl.NumberFormat("de-DE", { style: "currency", currency: "EUR" }).format(n);
 
 export type DocumentPdfProps = {
-  kind: "Rechnung" | "Angebot";
+  kind: "Rechnung" | "Korrekturrechnung" | "Angebot";
+  /** z.B. "Zu Rechnung RE-0001 vom 01.02.2026" */
+  reference?: string;
+  serviceDate?: string;
+  payment?: { iban: string; bic: string | null; accountName: string; dueDate: string | null };
   documentNumber: string;
   issuedAt: string;
   validUntil?: string;
@@ -58,6 +74,9 @@ export function InvoicePdf({
   kind,
   documentNumber,
   issuedAt,
+  reference,
+  serviceDate,
+  payment,
   validUntil,
   taxMode,
   vatRatePercent,
@@ -76,7 +95,7 @@ export function InvoicePdf({
   const accent = accentByTemplate[pdfTemplate];
 
   const styles = StyleSheet.create({
-    page: { padding: 40, fontSize: 10, fontFamily: "Helvetica", color: "#1a1a1a" },
+    page: { padding: 40, fontSize: 9, fontFamily: "DejaVu", color: "#1a1a1a" },
     header: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 24 },
     logo: { width: 100, maxHeight: 60, objectFit: "contain" },
     title: { fontSize: 18, fontWeight: 700, marginBottom: 4, color: accent },
@@ -139,6 +158,16 @@ export function InvoicePdf({
             <View style={styles.metaRow}>
               <Text>Datum: {issuedAt}</Text>
             </View>
+            {serviceDate && (
+              <View style={styles.metaRow}>
+                <Text>Leistungsdatum: {serviceDate}</Text>
+              </View>
+            )}
+            {reference && (
+              <View style={styles.metaRow}>
+                <Text>{reference}</Text>
+              </View>
+            )}
             {validUntil && (
               <View style={styles.metaRow}>
                 <Text>Gültig bis: {validUntil}</Text>
@@ -214,19 +243,19 @@ export function InvoicePdf({
             <Text>Zwischensumme</Text>
             <Text>{fmt(itemsSubtotal)}</Text>
           </View>
-          {discountAmount > 0 && (
+          {discountAmount !== 0 && (
             <View style={styles.totalRow}>
               <Text>Rabatt</Text>
-              <Text>−{fmt(discountAmount)}</Text>
+              <Text>{fmt(-discountAmount)}</Text>
             </View>
           )}
-          {voucherAmount > 0 && (
+          {voucherAmount !== 0 && (
             <View style={styles.totalRow}>
               <Text>Gutschein eingelöst</Text>
-              <Text>−{fmt(voucherAmount)}</Text>
+              <Text>{fmt(-voucherAmount)}</Text>
             </View>
           )}
-          {shippingCost > 0 && (
+          {shippingCost !== 0 && (
             <View style={styles.totalRow}>
               <Text>Versand</Text>
               <Text>{fmt(shippingCost)}</Text>
@@ -243,6 +272,18 @@ export function InvoicePdf({
             <Text>{fmt(totalGross)}</Text>
           </View>
         </View>
+
+        {payment && (
+          <View style={{ marginTop: 20 }}>
+            <Text>
+              Bitte überweise den Betrag{payment.dueDate ? ` bis zum ${payment.dueDate}` : ""} unter
+              Angabe der Rechnungsnummer {documentNumber}.
+            </Text>
+            <Text style={{ marginTop: 4 }}>Kontoinhaber: {payment.accountName}</Text>
+            <Text>IBAN: {payment.iban.replace(/(.{4})/g, "$1 ").trim()}</Text>
+            {payment.bic && <Text>BIC: {payment.bic}</Text>}
+          </View>
+        )}
 
         <View style={styles.footer}>
           {taxMode === "KLEINUNTERNEHMER" ? (

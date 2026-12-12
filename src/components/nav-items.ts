@@ -8,6 +8,7 @@ import {
   ClipboardList,
   FileText,
   FileSignature,
+  Inbox,
   Truck,
   Ticket,
   Settings,
@@ -31,6 +32,7 @@ export const navItems: NavItem[] = [
   { href: "/versand", label: "Versand", icon: Truck },
   { href: "/rechnungen", label: "Rechnungen", icon: FileText },
   { href: "/angebote", label: "Angebote", icon: FileSignature },
+  { href: "/eingang", label: "Eingang", icon: Inbox },
   { href: "/gutscheine", label: "Gutscheine", icon: Ticket },
   { href: "/einstellungen", label: "Einstellungen", icon: Settings },
 ];

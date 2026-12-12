@@ -3,8 +3,17 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireOrgId } from "@/lib/session";
+import { archiveEInvoices } from "@/lib/einvoice/invoice";
+import { cents, vatCentsFor } from "@/lib/einvoice/model";
 
 export type InvoiceState = { error?: string; success?: boolean; id?: string };
+
+/** Bruttobetrag auf Cent gerundet, so wie er auch in der E-Rechnung steht */
+function grossFor(totalNet: number, taxMode: string, vatRatePercent: number) {
+  const net = cents(totalNet);
+  const vat = taxMode === "REGELBESTEUERUNG" ? vatCentsFor(net, vatRatePercent) : 0;
+  return (net + vat) / 100;
+}
 
 export async function createInvoiceForOrder(orderId: string): Promise<InvoiceState> {
   const organizationId = await requireOrgId();
@@ -33,8 +42,7 @@ export async function createInvoiceForOrder(orderId: string): Promise<InvoiceSta
       const voucherTotal = order.voucherRedemptions.reduce((sum, r) => sum + Number(r.amount), 0);
       const totalNet = Math.max(0, itemsSubtotal - discountAmount) + shippingCost - voucherTotal;
       const vatRate = Number(org.vatRatePercent);
-      const totalGross =
-        org.taxMode === "REGELBESTEUERUNG" ? totalNet * (1 + vatRate / 100) : totalNet;
+      const totalGross = grossFor(totalNet, org.taxMode, vatRate);
 
       const nextCounter = org.invoiceCounter + 1;
       const number = `${org.invoiceNumberPrefix}-${String(nextCounter).padStart(4, "0")}`;
@@ -60,6 +68,7 @@ export async function createInvoiceForOrder(orderId: string): Promise<InvoiceSta
       });
     });
 
+    await archiveEInvoices(organizationId, [invoice.id]);
     revalidatePath("/rechnungen");
     return { success: true, id: invoice.id };
   } catch (err) {
@@ -107,6 +116,7 @@ export async function createCorrectionInvoice(originalInvoiceId: string): Promis
       });
     });
 
+    await archiveEInvoices(organizationId, [invoice.id]);
     revalidatePath("/rechnungen");
     return { success: true, id: invoice.id };
   } catch (err) {
@@ -123,6 +133,7 @@ export async function reissueInvoiceForOrder(orderId: string): Promise<InvoiceSt
   const organizationId = await requireOrgId();
 
   try {
+    const issued: string[] = [];
     const invoice = await prisma.$transaction(async (tx) => {
       let org = await tx.organization.findUniqueOrThrow({ where: { id: organizationId } });
       const order = await tx.order.findUniqueOrThrow({
@@ -147,7 +158,7 @@ export async function reissueInvoiceForOrder(orderId: string): Promise<InvoiceSt
           where: { id: organizationId },
           data: { invoiceCounter: correctionCounter },
         });
-        await tx.invoice.create({
+        const correction = await tx.invoice.create({
           data: {
             organizationId,
             orderId,
@@ -162,6 +173,7 @@ export async function reissueInvoiceForOrder(orderId: string): Promise<InvoiceSt
             correctsInvoiceId: activeInvoice.id,
           },
         });
+        issued.push(correction.id);
       }
 
       const itemsSubtotal = order.items.reduce(
@@ -173,8 +185,7 @@ export async function reissueInvoiceForOrder(orderId: string): Promise<InvoiceSt
       const voucherTotal = order.voucherRedemptions.reduce((sum, r) => sum + Number(r.amount), 0);
       const totalNet = Math.max(0, itemsSubtotal - discountAmount) + shippingCost - voucherTotal;
       const vatRate = Number(org.vatRatePercent);
-      const totalGross =
-        org.taxMode === "REGELBESTEUERUNG" ? totalNet * (1 + vatRate / 100) : totalNet;
+      const totalGross = grossFor(totalNet, org.taxMode, vatRate);
 
       const nextCounter = org.invoiceCounter + 1;
       const number = `${org.invoiceNumberPrefix}-${String(nextCounter).padStart(4, "0")}`;
@@ -199,6 +210,7 @@ export async function reissueInvoiceForOrder(orderId: string): Promise<InvoiceSt
       });
     });
 
+    await archiveEInvoices(organizationId, [...issued, invoice.id]);
     revalidatePath("/rechnungen");
     return { success: true, id: invoice.id };
   } catch (err) {

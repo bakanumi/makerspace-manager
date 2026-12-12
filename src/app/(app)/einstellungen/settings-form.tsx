@@ -27,6 +27,10 @@ type OrgFormValues = {
   email: string;
   phone: string;
   taxId: string;
+  iban: string;
+  bic: string;
+  bankAccountName: string;
+  paymentTermDays: number;
   taxMode: "KLEINUNTERNEHMER" | "REGELBESTEUERUNG";
   vatRatePercent: number;
   electricityPricePerKwh: number;
@@ -110,6 +114,33 @@ export function SettingsForm({ org }: { org: OrgFormValues }) {
           <div className="space-y-2">
             <Label htmlFor="phone">Telefon</Label>
             <Input id="phone" name="phone" defaultValue={org.phone} />
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Bankverbindung (E-Rechnung)</CardTitle>
+        </CardHeader>
+        <CardContent className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-2 sm:col-span-2">
+            <Label htmlFor="iban">IBAN</Label>
+            <Input id="iban" name="iban" defaultValue={org.iban} />
+            <p className="text-muted-foreground text-xs">
+              Ohne IBAN, vollständige Adresse und Steuernummer/USt-ID entsteht keine E-Rechnung.
+            </p>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="bic">BIC (optional)</Label>
+            <Input id="bic" name="bic" defaultValue={org.bic} />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="bankAccountName">Kontoinhaber (falls abweichend)</Label>
+            <Input id="bankAccountName" name="bankAccountName" defaultValue={org.bankAccountName} />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="paymentTermDays">Zahlungsziel (Tage)</Label>
+            <Input id="paymentTermDays" name="paymentTermDays" type="number" min="0" max="365" defaultValue={org.paymentTermDays} />
           </div>
         </CardContent>
       </Card>
