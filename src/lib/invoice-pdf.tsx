@@ -95,7 +95,8 @@ export function InvoicePdf({
   const accent = accentByTemplate[pdfTemplate];
 
   const styles = StyleSheet.create({
-    page: { padding: 40, fontSize: 9, fontFamily: "DejaVu", color: "#1a1a1a" },
+    // unten Platz freihalten, damit lange Rechnungen nicht in die Fußzeile laufen
+    page: { padding: 40, paddingBottom: 130, fontSize: 9, fontFamily: "DejaVu", color: "#1a1a1a" },
     header: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 24 },
     logo: { width: 100, maxHeight: 60, objectFit: "contain" },
     title: { fontSize: 18, fontWeight: 700, marginBottom: 4, color: accent },
@@ -274,18 +275,22 @@ export function InvoicePdf({
         </View>
 
         {payment && (
-          <View style={{ marginTop: 20 }}>
-            <Text>
-              Bitte überweise den Betrag{payment.dueDate ? ` bis zum ${payment.dueDate}` : ""} unter
-              Angabe der Rechnungsnummer {documentNumber}.
-            </Text>
-            <Text style={{ marginTop: 4 }}>Kontoinhaber: {payment.accountName}</Text>
-            <Text>IBAN: {payment.iban.replace(/(.{4})/g, "$1 ").trim()}</Text>
-            {payment.bic && <Text>BIC: {payment.bic}</Text>}
-          </View>
+          <Text style={{ marginTop: 20 }}>
+            Bitte überweisen Sie den Betrag{payment.dueDate ? ` bis zum ${payment.dueDate}` : ""} unter
+            Angabe der Rechnungsnummer {documentNumber} auf das unten genannte Konto.
+          </Text>
         )}
 
-        <View style={styles.footer}>
+        <View style={styles.footer} fixed>
+          {payment && (
+            <View style={{ marginBottom: 6, color: "#1a1a1a" }}>
+              <Text>Zahlungsempfänger: {payment.accountName}</Text>
+              <Text>
+                IBAN: {payment.iban.replace(/(.{4})/g, "$1 ").trim()}
+                {payment.bic ? `   BIC: ${payment.bic}` : ""}
+              </Text>
+            </View>
+          )}
           {taxMode === "KLEINUNTERNEHMER" ? (
             <Text>Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.</Text>
           ) : (

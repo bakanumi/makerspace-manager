@@ -1,11 +1,16 @@
 import { prisma } from "@/lib/prisma";
-import { requireOrgId } from "@/lib/session";
+import { requireSession } from "@/lib/session";
 import { SettingsForm } from "./settings-form";
+import { SecuritySettings } from "./security-settings";
 
 export default async function EinstellungenPage() {
-  const organizationId = await requireOrgId();
+  const session = await requireSession();
   const org = await prisma.organization.findUniqueOrThrow({
-    where: { id: organizationId },
+    where: { id: session.user.organizationId },
+  });
+  const user = await prisma.user.findUniqueOrThrow({
+    where: { id: session.user.id },
+    select: { totpEnabledAt: true, recoveryCodes: true },
   });
 
   return (
@@ -48,6 +53,10 @@ export default async function EinstellungenPage() {
           invoiceShowEmail: org.invoiceShowEmail,
           invoiceFooterText: org.invoiceFooterText ?? "",
         }}
+      />
+      <SecuritySettings
+        mfaEnabled={!!user.totpEnabledAt}
+        recoveryCodesLeft={user.recoveryCodes.length}
       />
     </div>
   );
