@@ -17,6 +17,7 @@ export const authConfig = {
     jwt: ({ token, user }) => {
       if (user) {
         token.organizationId = (user as { organizationId: string }).organizationId;
+        token.sessionVersion = (user as { sessionVersion?: number }).sessionVersion ?? 0;
       }
       return token;
     },
@@ -24,6 +25,7 @@ export const authConfig = {
       if (session.user) {
         session.user.id = token.sub as string;
         session.user.organizationId = token.organizationId as string;
+        session.user.sessionVersion = (token.sessionVersion as number | undefined) ?? 0;
       }
       return session;
     },

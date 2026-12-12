@@ -127,6 +127,16 @@ model User {
   organizationId String
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   createdAt      DateTime @default(now())
+
+  // Wird bei Passwortänderung erhöht und beendet damit alle bestehenden Sitzungen
+  sessionVersion  Int       @default(0)
+  // Zwei-Faktor-Anmeldung (TOTP). Geheimnis verschlüsselt, Notfallcodes als Hash.
+  totpSecret      String?
+  totpEnabledAt   DateTime?
+  totpLastStep    Int?
+  totpFailures    Int       @default(0)
+  totpLockedUntil DateTime?
+  recoveryCodes   String[]  @default([])
 }
 
 model Material {

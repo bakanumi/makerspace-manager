@@ -216,7 +216,7 @@ export function SettingsForm({ org }: { org: OrgFormValues }) {
           </div>
           <div className="space-y-2 sm:col-span-2">
             <Label htmlFor="invoiceFooterText">Fußzeilentext (optional)</Label>
-            <Textarea id="invoiceFooterText" name="invoiceFooterText" defaultValue={org.invoiceFooterText} rows={2} placeholder="z.B. Bankverbindung, Dank für den Auftrag, …" />
+            <Textarea id="invoiceFooterText" name="invoiceFooterText" defaultValue={org.invoiceFooterText} rows={2} placeholder="z.B. Vielen Dank für Ihren Auftrag (die Bankverbindung steht schon automatisch da)" />
           </div>
         </CardContent>
       </Card>
