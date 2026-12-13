@@ -105,7 +105,7 @@ export function InvoicePdf({
     addressLabel: { fontSize: 8, color: "#888", marginBottom: 2, textTransform: "uppercase" },
     sellerBlock: { alignItems: "flex-end", marginBottom: 24 },
     sellerText: { fontSize: 9, color: "#555", textAlign: "right" },
-    table: { marginTop: 10 },
+    table: { marginTop: 36 },
     tableHeader: {
       flexDirection: "row",
       borderBottom: `1pt solid ${accent}`,
@@ -274,30 +274,33 @@ export function InvoicePdf({
           </View>
         </View>
 
+        {taxMode === "KLEINUNTERNEHMER" && (
+          <Text style={{ marginTop: 44 }}>Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.</Text>
+        )}
+
         {payment && (
-          <Text style={{ marginTop: 20 }}>
+          // nach dem Kleinunternehmer-Hinweis genau eine Leerzeile
+          <Text style={{ marginTop: taxMode === "KLEINUNTERNEHMER" ? 11 : 44 }}>
             Bitte überweisen Sie den Betrag{payment.dueDate ? ` bis zum ${payment.dueDate}` : ""} unter
             Angabe der Rechnungsnummer {documentNumber} auf das unten genannte Konto.
           </Text>
         )}
 
-        <View style={styles.footer} fixed>
-          {payment && (
-            <View style={{ marginBottom: 6, color: "#1a1a1a" }}>
-              <Text>Zahlungsempfänger: {payment.accountName}</Text>
-              <Text>
-                IBAN: {payment.iban.replace(/(.{4})/g, "$1 ").trim()}
-                {payment.bic ? `   BIC: ${payment.bic}` : ""}
-              </Text>
-            </View>
-          )}
-          {taxMode === "KLEINUNTERNEHMER" ? (
-            <Text>Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.</Text>
-          ) : (
-            <Text>Es gilt der jeweils angegebene Umsatzsteuersatz.</Text>
-          )}
-          {organization.footerText && <Text style={{ marginTop: 4 }}>{organization.footerText}</Text>}
-        </View>
+        {(payment || taxMode === "REGELBESTEUERUNG" || organization.footerText) && (
+          <View style={styles.footer} fixed>
+            {payment && (
+              <View style={{ marginBottom: 6, color: "#1a1a1a" }}>
+                <Text>Zahlungsempfänger: {payment.accountName}</Text>
+                <Text>
+                  IBAN: {payment.iban.replace(/(.{4})/g, "$1 ").trim()}
+                  {payment.bic ? `   BIC: ${payment.bic}` : ""}
+                </Text>
+              </View>
+            )}
+            {taxMode === "REGELBESTEUERUNG" && <Text>Es gilt der jeweils angegebene Umsatzsteuersatz.</Text>}
+            {organization.footerText && <Text style={{ marginTop: 4 }}>{organization.footerText}</Text>}
+          </View>
+        )}
       </Page>
     </Document>
   );
