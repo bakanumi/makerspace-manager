@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { requireOrgId } from "@/lib/session";
+import { isoDay } from "@/lib/dates";
 import { OrderDialog } from "./order-dialog";
 import { OrderTable } from "./order-table";
 
@@ -81,6 +82,7 @@ export default async function BestellungenPage() {
             editData: {
               id: o.id,
               customerId: o.customerId,
+              orderDate: isoDay(o.createdAt),
               note: o.note ?? "",
               shippingOptionId: o.shippingOptionId ?? "",
               couponCode: o.coupon?.code ?? "",

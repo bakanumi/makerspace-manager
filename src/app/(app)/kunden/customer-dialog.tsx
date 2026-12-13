@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog,
+  DialogActions,
   DialogContent,
   DialogHeader,
   DialogTitle,
@@ -87,8 +88,8 @@ export function CustomerDialog({ customer }: { customer?: CustomerFormValues }) 
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-3">
           {customer && <input type="hidden" name="id" value={customer.id} />}
-          <div className="grid grid-cols-2 gap-3">
-            <div className="col-span-2 space-y-1.5">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="sm:col-span-2 space-y-1.5">
               <Label htmlFor="c-name">Name</Label>
               <Input id="c-name" name="name" defaultValue={values.name} required />
             </div>
@@ -100,11 +101,11 @@ export function CustomerDialog({ customer }: { customer?: CustomerFormValues }) 
               <Label htmlFor="c-phone">Telefon</Label>
               <Input id="c-phone" name="phone" defaultValue={values.phone} />
             </div>
-            <div className="col-span-2 space-y-1.5">
+            <div className="sm:col-span-2 space-y-1.5">
               <Label htmlFor="c-addressLine1">Adresse</Label>
               <Input id="c-addressLine1" name="addressLine1" defaultValue={values.addressLine1} placeholder="Straße & Hausnummer" />
             </div>
-            <div className="col-span-2 space-y-1.5">
+            <div className="sm:col-span-2 space-y-1.5">
               <Input name="addressLine2" defaultValue={values.addressLine2} placeholder="Adresszusatz (optional)" />
             </div>
             <div className="space-y-1.5">
@@ -115,20 +116,20 @@ export function CustomerDialog({ customer }: { customer?: CustomerFormValues }) 
               <Label htmlFor="c-city">Ort</Label>
               <Input id="c-city" name="city" defaultValue={values.city} />
             </div>
-            <div className="col-span-2 space-y-1.5">
+            <div className="sm:col-span-2 space-y-1.5">
               <Label htmlFor="c-country">Land</Label>
               <Input id="c-country" name="country" defaultValue={values.country} required />
             </div>
-            <div className="col-span-2 space-y-1.5">
+            <div className="sm:col-span-2 space-y-1.5">
               <Label htmlFor="c-note">Notiz</Label>
               <Textarea id="c-note" name="note" defaultValue={values.note} rows={2} />
             </div>
           </div>
-          <div className="flex justify-end gap-2 pt-2">
-            <Button type="submit" disabled={pending}>
+          <DialogActions>
+            <Button className="w-full sm:w-auto" type="submit" disabled={pending}>
               {pending ? "Speichern…" : "Speichern"}
             </Button>
-          </div>
+          </DialogActions>
         </form>
       </DialogContent>
     </Dialog>

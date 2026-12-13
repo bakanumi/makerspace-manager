@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import {
   Dialog,
+  DialogActions,
   DialogContent,
   DialogHeader,
   DialogTitle,
@@ -45,8 +46,8 @@ export function CouponDialog() {
           <DialogTitle>Neuer Rabattcode</DialogTitle>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-3">
-          <div className="grid grid-cols-2 gap-3">
-            <div className="col-span-2 space-y-1.5">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="sm:col-span-2 space-y-1.5">
               <Label htmlFor="c-code">Code</Label>
               <Input id="c-code" name="code" placeholder="z.B. FREUNDE10" required />
             </div>
@@ -69,20 +70,20 @@ export function CouponDialog() {
               <Label htmlFor="c-validUntil">Gültig bis (optional)</Label>
               <Input id="c-validUntil" name="validUntil" type="date" />
             </div>
-            <div className="col-span-2 space-y-1.5">
+            <div className="sm:col-span-2 space-y-1.5">
               <Label htmlFor="c-maxUses">Max. Nutzungen (optional)</Label>
               <Input id="c-maxUses" name="maxUses" type="number" step="1" min="1" placeholder="unbegrenzt" />
             </div>
-            <div className="col-span-2 flex items-center gap-2">
+            <div className="sm:col-span-2 flex items-center gap-2">
               <input id="c-active" name="active" type="checkbox" defaultChecked className="h-4 w-4" />
               <Label htmlFor="c-active">Aktiv</Label>
             </div>
           </div>
-          <div className="flex justify-end gap-2 pt-2">
-            <Button type="submit" disabled={pending}>
+          <DialogActions>
+            <Button className="w-full sm:w-auto" type="submit" disabled={pending}>
               {pending ? "Speichern…" : "Speichern"}
             </Button>
-          </div>
+          </DialogActions>
         </form>
       </DialogContent>
     </Dialog>

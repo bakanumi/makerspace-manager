@@ -1,10 +1,8 @@
 import { prisma } from "@/lib/prisma";
+import { isoDay as isoDate } from "@/lib/dates";
 import type { InvoiceModel } from "./model";
 import { cents, missingFields, vatCentsFor } from "./model";
 import { buildZugferd, type PdfLook } from "./pdf";
-
-const isoDate = (date: Date) =>
-  new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin" }).format(date);
 
 function addDays(isoDay: string, days: number) {
   const date = new Date(`${isoDay}T12:00:00Z`);
@@ -65,6 +63,7 @@ function buildModel(invoice: LoadedInvoice): { model: InvoiceModel; consistent: 
   const head = {
     number: invoice.number,
     issueDate,
+    serviceDate: invoice.serviceDate ? isoDate(invoice.serviceDate) : issueDate,
     taxMode: invoice.taxMode,
     vatRatePercent,
     netCents,

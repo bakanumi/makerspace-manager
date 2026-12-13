@@ -23,7 +23,7 @@ export async function renderInvoicePdf(model: InvoiceModel, look: PdfLook): Prom
       kind: model.correctionOf ? "Korrekturrechnung" : "Rechnung",
       documentNumber: model.number,
       issuedAt: formatDate(model.issueDate),
-      serviceDate: formatDate(model.issueDate),
+      serviceDate: formatDate(model.serviceDate ?? model.issueDate),
       reference: model.correctionOf
         ? `Zu Rechnung ${model.correctionOf.number} vom ${formatDate(model.correctionOf.issueDate)}`
         : undefined,
