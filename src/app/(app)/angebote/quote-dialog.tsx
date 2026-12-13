@@ -5,10 +5,12 @@ import { toast } from "sonner";
 import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { NumberInput, QuantityStepper } from "@/components/number-input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import {
   Dialog,
+  DialogActions,
   DialogContent,
   DialogHeader,
   DialogTitle,
@@ -130,7 +132,7 @@ export function QuoteDialog({
         <DialogHeader>
           <DialogTitle>Neues Angebot</DialogTitle>
         </DialogHeader>
-        <div className="space-y-3">
+        <div className="flex flex-1 flex-col space-y-3">
           <div className="space-y-1.5">
             <Label htmlFor="q-customer">Kunde</Label>
             <NativeSelect id="q-customer" value={customerId} onChange={(e) => setCustomerId(e.target.value)}>
@@ -146,7 +148,7 @@ export function QuoteDialog({
           </div>
 
           <div className="space-y-2">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <Label>Positionen</Label>
               <div className="flex gap-1.5">
                 <Button type="button" variant="outline" size="sm" className="gap-1" onClick={() => addItem("product")} disabled={products.length === 0}>
@@ -160,9 +162,10 @@ export function QuoteDialog({
               </div>
             </div>
             {items.map((item, i) => (
-              <div key={i} className="flex items-center gap-2">
+              <div key={i} className="space-y-2 rounded-md border p-2">
+                <div className="flex items-center gap-2">
                 {item.kind === "product" ? (
-                  <NativeSelect className="flex-1" value={item.productId} onChange={(e) => updateItem(i, { productId: e.target.value })}>
+                  <NativeSelect className="min-w-0 flex-1" value={item.productId} onChange={(e) => updateItem(i, { productId: e.target.value })}>
                     {products.map((p) => (
                       <option key={p.id} value={p.id}>
                         {p.name}
@@ -170,7 +173,7 @@ export function QuoteDialog({
                     ))}
                   </NativeSelect>
                 ) : (
-                  <NativeSelect className="flex-1" value={item.calculationId} onChange={(e) => updateItem(i, { calculationId: e.target.value })}>
+                  <NativeSelect className="min-w-0 flex-1" value={item.calculationId} onChange={(e) => updateItem(i, { calculationId: e.target.value })}>
                     {calculations.map((c) => (
                       <option key={c.id} value={c.id}>
                         {c.label}
@@ -178,24 +181,34 @@ export function QuoteDialog({
                     ))}
                   </NativeSelect>
                 )}
-                <Input
-                  type="number"
-                  step="1"
-                  min="1"
-                  className="w-16"
-                  value={item.quantity}
-                  onChange={(e) => updateItem(i, { quantity: Number(e.target.value) || 1 })}
-                />
-                <Input
-                  type="number"
-                  step="0.01"
-                  className="w-24"
-                  value={item.unitPrice}
-                  onChange={(e) => updateItem(i, { unitPrice: Number(e.target.value) || 0 })}
-                />
-                <Button variant="ghost" size="icon-sm" onClick={() => removeItem(i)}>
-                  <Trash2 className="h-3.5 w-3.5" />
-                </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="size-10 shrink-0 md:size-8"
+                    aria-label="Position entfernen"
+                    onClick={() => removeItem(i)}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </div>
+                <div className="flex flex-wrap items-end gap-3">
+                  <div className="space-y-1">
+                    <span className="text-muted-foreground block text-xs">Menge</span>
+                    <QuantityStepper value={item.quantity} onValueChange={(quantity) => updateItem(i, { quantity })} />
+                  </div>
+                  <label className="space-y-1">
+                    <span className="text-muted-foreground block text-xs">Einzelpreis (€)</span>
+                    <NumberInput
+                      className="w-24"
+                      value={item.unitPrice}
+                      onValueChange={(unitPrice) => updateItem(i, { unitPrice })}
+                    />
+                  </label>
+                  <span className="ml-auto pb-2 font-medium md:pb-1.5">
+                    {formatCurrency(item.quantity * item.unitPrice)}
+                  </span>
+                </div>
               </div>
             ))}
           </div>
@@ -203,13 +216,7 @@ export function QuoteDialog({
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="q-discount">Rabatt (€, optional)</Label>
-              <Input
-                id="q-discount"
-                type="number"
-                step="0.01"
-                value={discountAmount}
-                onChange={(e) => setDiscountAmount(Number(e.target.value) || 0)}
-              />
+              <NumberInput id="q-discount" value={discountAmount} onValueChange={setDiscountAmount} />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="q-validUntil">Gültig bis (optional)</Label>
@@ -217,18 +224,15 @@ export function QuoteDialog({
             </div>
           </div>
 
-          <div className="flex items-center justify-between border-t pt-3">
-            <span className="text-muted-foreground text-sm">Gesamt</span>
-            <span className="text-lg font-semibold">
-              {formatCurrency(Math.max(0, subtotal - discountAmount))}
-            </span>
-          </div>
-
-          <div className="flex justify-end gap-2 pt-2">
+          <DialogActions className="justify-between">
+            <div>
+              <div className="text-muted-foreground text-xs">Gesamt</div>
+              <div className="text-lg font-semibold">{formatCurrency(Math.max(0, subtotal - discountAmount))}</div>
+            </div>
             <Button onClick={handleSubmit} disabled={isPending}>
               {isPending ? "Speichern…" : "Angebot erstellen"}
             </Button>
-          </div>
+          </DialogActions>
         </div>
       </DialogContent>
     </Dialog>

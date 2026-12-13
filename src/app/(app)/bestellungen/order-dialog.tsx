@@ -5,17 +5,20 @@ import { toast } from "sonner";
 import { Plus, Trash2, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { NumberInput, QuantityStepper } from "@/components/number-input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { NativeSelect } from "@/components/ui/native-select";
 import {
   Dialog,
+  DialogActions,
   DialogContent,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { formatCurrency } from "@/lib/format";
+import { isoDay } from "@/lib/dates";
 import { createOrder, updateOrder } from "./actions";
 
 export type CustomerOption = { id: string; name: string };
@@ -42,6 +45,7 @@ type ItemRow = {
 export type ExistingOrder = {
   id: string;
   customerId: string;
+  orderDate: string;
   note: string;
   shippingOptionId: string;
   couponCode: string;
@@ -76,6 +80,7 @@ export function OrderDialog({
   const [open, setOpen] = useState(false);
   const [customerId, setCustomerId] = useState(order?.customerId ?? "");
   const [note, setNote] = useState(order?.note ?? "");
+  const [orderDate, setOrderDate] = useState(order?.orderDate ?? isoDay(new Date()));
   const [items, setItems] = useState<ItemRow[]>(order?.items ?? []);
   const [shippingOptionId, setShippingOptionId] = useState(order?.shippingOptionId ?? "");
   const [couponCode, setCouponCode] = useState(order?.couponCode ?? "");
@@ -133,6 +138,7 @@ export function OrderDialog({
   const reset = () => {
     setCustomerId("");
     setNote("");
+    setOrderDate(isoDay(new Date()));
     setItems([]);
     setShippingOptionId("");
     setCouponCode("");
@@ -160,6 +166,7 @@ export function OrderDialog({
     startTransition(async () => {
       const payload = {
         customerId,
+        orderDate: orderDate || undefined,
         note,
         items: items.map((i) => ({
           productId: i.kind === "product" ? i.productId : undefined,
@@ -204,7 +211,7 @@ export function OrderDialog({
         <DialogHeader>
           <DialogTitle>{isEdit ? "Bestellung bearbeiten" : "Neue Bestellung"}</DialogTitle>
         </DialogHeader>
-        <div className="space-y-3">
+        <div className="flex flex-1 flex-col space-y-3">
           {isEdit && order!.hasInvoice && (
             <p className="rounded-md border border-amber-300 bg-amber-50 p-2 text-xs text-amber-800 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200">
               Für diese Bestellung existiert bereits eine Rechnung. Nach dem Speichern kannst du sie über
@@ -229,8 +236,13 @@ export function OrderDialog({
             </NativeSelect>
           </div>
 
+          <div className="space-y-1.5">
+            <Label htmlFor="o-date">Bestelldatum</Label>
+            <Input id="o-date" type="date" value={orderDate} onChange={(e) => setOrderDate(e.target.value)} />
+          </div>
+
           <div className="space-y-2">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <Label>Positionen</Label>
               <div className="flex gap-1.5">
                 <Button
@@ -271,7 +283,7 @@ export function OrderDialog({
                   <div className="flex items-center gap-2">
                     {item.kind === "product" ? (
                       <NativeSelect
-                        className="flex-1"
+                        className="min-w-0 flex-1"
                         value={item.productId}
                         onChange={(e) => updateItem(i, { productId: e.target.value })}
                       >
@@ -294,23 +306,15 @@ export function OrderDialog({
                         ))}
                       </NativeSelect>
                     )}
-                    <Input
-                      type="number"
-                      step="1"
-                      min="1"
-                      className="w-16"
-                      value={item.quantity}
-                      onChange={(e) => updateItem(i, { quantity: Number(e.target.value) || 1 })}
-                    />
-                    <Input
-                      type="number"
-                      step="0.01"
-                      className="w-24"
-                      value={item.unitPrice}
-                      onChange={(e) => updateItem(i, { unitPrice: Number(e.target.value) || 0 })}
-                    />
-                    <Button variant="ghost" size="icon-sm" onClick={() => removeItem(i)}>
-                      <Trash2 className="h-3.5 w-3.5" />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="size-10 shrink-0 md:size-8"
+                      aria-label="Position entfernen"
+                      onClick={() => removeItem(i)}
+                    >
+                      <Trash2 className="h-4 w-4" />
                     </Button>
                   </div>
                   {needsMaterial && (
@@ -332,6 +336,23 @@ export function OrderDialog({
                       </NativeSelect>
                     </div>
                   )}
+                  <div className="flex flex-wrap items-end gap-3">
+                    <div className="space-y-1">
+                      <span className="text-muted-foreground block text-xs">Menge</span>
+                      <QuantityStepper value={item.quantity} onValueChange={(quantity) => updateItem(i, { quantity })} />
+                    </div>
+                    <label className="space-y-1">
+                      <span className="text-muted-foreground block text-xs">Einzelpreis (€)</span>
+                      <NumberInput
+                        className="w-24"
+                        value={item.unitPrice}
+                        onValueChange={(unitPrice) => updateItem(i, { unitPrice })}
+                      />
+                    </label>
+                    <span className="ml-auto pb-2 font-medium md:pb-1.5">
+                      {formatCurrency(item.quantity * item.unitPrice)}
+                    </span>
+                  </div>
                 </div>
               );
             })}
@@ -362,7 +383,7 @@ export function OrderDialog({
                 placeholder="z.B. FREUNDE10"
               />
             </div>
-            <div className="col-span-2 space-y-1.5">
+            <div className="space-y-1.5 sm:col-span-2">
               <Label htmlFor="o-voucher">Gutschein-Code einlösen (optional)</Label>
               <Input
                 id="o-voucher"
@@ -378,27 +399,20 @@ export function OrderDialog({
             <Textarea id="o-note" value={note} onChange={(e) => setNote(e.target.value)} rows={2} />
           </div>
 
-          <div className="space-y-1 border-t pt-3 text-sm">
-            <div className="flex items-center justify-between">
-              <span className="text-muted-foreground">Zwischensumme</span>
-              <span>{formatCurrency(subtotal)}</span>
-            </div>
-            {shippingCost > 0 && (
-              <div className="flex items-center justify-between">
-                <span className="text-muted-foreground">Versand</span>
-                <span>{formatCurrency(shippingCost)}</span>
-              </div>
-            )}
-            <p className="text-muted-foreground text-xs">
-              Rabatt/Gutschein werden beim Speichern serverseitig geprüft und in der Gesamtsumme berücksichtigt.
-            </p>
-          </div>
+          <p className="text-muted-foreground text-xs">
+            {shippingCost > 0 && `Inklusive ${formatCurrency(shippingCost)} Versand. `}
+            Rabatt und Gutschein werden beim Speichern geprüft und abgezogen.
+          </p>
 
-          <div className="flex justify-end gap-2 pt-2">
+          <DialogActions className="justify-between">
+            <div>
+              <div className="text-muted-foreground text-xs">Summe</div>
+              <div className="text-lg font-semibold">{formatCurrency(subtotal + shippingCost)}</div>
+            </div>
             <Button onClick={handleSubmit} disabled={isPending}>
               {isPending ? "Speichern…" : isEdit ? "Änderungen speichern" : "Bestellung anlegen"}
             </Button>
-          </div>
+          </DialogActions>
         </div>
       </DialogContent>
     </Dialog>

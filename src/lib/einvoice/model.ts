@@ -13,6 +13,8 @@ import {
 export type InvoiceModel = {
   number: string;
   issueDate: string; // JJJJ-MM-TT
+  /** Leistungsdatum; fehlt bei früher gespeicherten Rechnungen */
+  serviceDate?: string;
   dueDate: string | null;
   correctionOf: { number: string; issueDate: string } | null;
   taxMode: "KLEINUNTERNEHMER" | "REGELBESTEUERUNG";
@@ -191,7 +193,7 @@ export function toFacturXInput(model: InvoiceModel): FacturXInvoiceInput {
       vatRatePercent: rate,
     })),
     allowancesCharges: allowancesCharges.length ? allowancesCharges : undefined,
-    delivery: { date: model.issueDate },
+    delivery: { date: model.serviceDate ?? model.issueDate },
     payment: needsPayment
       ? {
           meansCode: "58", // SEPA-Überweisung

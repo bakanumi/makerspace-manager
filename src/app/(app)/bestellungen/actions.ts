@@ -4,6 +4,7 @@ import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireOrgId } from "@/lib/session";
+import { dayToDate, isoDay, isValidDay } from "@/lib/dates";
 import type { Prisma } from "@/generated/prisma/client";
 
 const orderItemSchema = z
@@ -20,6 +21,7 @@ const orderItemSchema = z
 
 const orderInputSchema = z.object({
   customerId: z.string().min(1, "Kunde fehlt"),
+  orderDate: z.string().refine(isValidDay, "Ungültiges Bestelldatum").optional(),
   note: z.string().optional(),
   items: z.array(orderItemSchema).min(1, "Mindestens eine Position nötig"),
   shippingOptionId: z.string().optional(),
@@ -279,6 +281,7 @@ export async function createOrder(input: OrderInput): Promise<OrderState> {
         data: {
           organizationId,
           customerId: data.customerId,
+          createdAt: data.orderDate ? dayToDate(data.orderDate) : undefined,
           note: data.note || null,
           items: {
             create: data.items.map((i) => ({
@@ -370,6 +373,11 @@ export async function updateOrder(orderId: string, input: OrderInput): Promise<O
         where: { id: orderId },
         data: {
           customerId: data.customerId,
+          // nur bei geändertem Tag, damit sonst die Uhrzeit (Sortierung) erhalten bleibt
+          createdAt:
+            data.orderDate && data.orderDate !== isoDay(existing.createdAt)
+              ? dayToDate(data.orderDate)
+              : undefined,
           note: data.note || null,
           shippingOptionId: data.shippingOptionId || null,
           shippingCost,

@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireOrgId } from "@/lib/session";
+import { dayToDate, isValidDay } from "@/lib/dates";
 import { archiveEInvoices } from "@/lib/einvoice/invoice";
 import { cents, vatCentsFor } from "@/lib/einvoice/model";
 
@@ -15,8 +16,9 @@ function grossFor(totalNet: number, taxMode: string, vatRatePercent: number) {
   return (net + vat) / 100;
 }
 
-export async function createInvoiceForOrder(orderId: string): Promise<InvoiceState> {
+export async function createInvoiceForOrder(orderId: string, serviceDay: string): Promise<InvoiceState> {
   const organizationId = await requireOrgId();
+  if (!isValidDay(serviceDay)) return { error: "Bitte ein gültiges Leistungsdatum wählen" };
 
   try {
     const invoice = await prisma.$transaction(async (tx) => {
@@ -57,6 +59,7 @@ export async function createInvoiceForOrder(orderId: string): Promise<InvoiceSta
           organizationId,
           orderId,
           number,
+          serviceDate: dayToDate(serviceDay),
           totalNet,
           totalGross,
           discountAmount,
@@ -104,6 +107,7 @@ export async function createCorrectionInvoice(originalInvoiceId: string): Promis
           organizationId,
           orderId: original.orderId,
           number,
+          serviceDate: original.serviceDate ?? original.issuedAt,
           totalNet: original.totalNet.negated(),
           totalGross: original.totalGross.negated(),
           discountAmount: original.discountAmount,
@@ -151,6 +155,10 @@ export async function reissueInvoiceForOrder(orderId: string): Promise<InvoiceSt
           !order.invoices.some((other) => other.correctsInvoiceId === inv.id)
       );
 
+      const previousServiceDate = activeInvoice
+        ? (activeInvoice.serviceDate ?? activeInvoice.issuedAt)
+        : null;
+
       if (activeInvoice) {
         const correctionCounter = org.invoiceCounter + 1;
         const correctionNumber = `${org.invoiceNumberPrefix}-${String(correctionCounter).padStart(4, "0")}`;
@@ -163,6 +171,7 @@ export async function reissueInvoiceForOrder(orderId: string): Promise<InvoiceSt
             organizationId,
             orderId,
             number: correctionNumber,
+            serviceDate: activeInvoice.serviceDate ?? activeInvoice.issuedAt,
             totalNet: activeInvoice.totalNet.negated(),
             totalGross: activeInvoice.totalGross.negated(),
             discountAmount: activeInvoice.discountAmount,
@@ -199,6 +208,7 @@ export async function reissueInvoiceForOrder(orderId: string): Promise<InvoiceSt
           organizationId,
           orderId,
           number,
+          serviceDate: previousServiceDate,
           totalNet,
           totalGross,
           discountAmount,

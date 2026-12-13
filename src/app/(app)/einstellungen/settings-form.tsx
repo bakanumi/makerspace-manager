@@ -8,13 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ImageUpload } from "@/components/image-upload";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { NativeSelect } from "@/components/ui/native-select";
 import { updateSettings, type SettingsState } from "./actions";
 
 type OrgFormValues = {
@@ -152,47 +146,30 @@ export function SettingsForm({ org }: { org: OrgFormValues }) {
         <CardContent className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-2">
             <Label htmlFor="themeColor">Akzentfarbe</Label>
-            <Select name="themeColor" defaultValue={org.themeColor}>
-              <SelectTrigger id="themeColor" className="w-full">
-                <SelectValue>{(value: string) => themeColorLabel[value] ?? value}</SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                {Object.entries(themeColorLabel).map(([value, label]) => (
-                  <SelectItem key={value} value={value}>
-                    {label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <NativeSelect id="themeColor" name="themeColor" defaultValue={org.themeColor}>
+              {Object.entries(themeColorLabel).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </NativeSelect>
           </div>
           <div className="space-y-2">
             <Label htmlFor="themeMode">Darstellung</Label>
-            <Select name="themeMode" defaultValue={org.themeMode}>
-              <SelectTrigger id="themeMode" className="w-full">
-                <SelectValue>{(value: string) => themeModeLabel[value] ?? value}</SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                {Object.entries(themeModeLabel).map(([value, label]) => (
-                  <SelectItem key={value} value={value}>
-                    {label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <NativeSelect id="themeMode" name="themeMode" defaultValue={org.themeMode}>
+              {Object.entries(themeModeLabel).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </NativeSelect>
           </div>
           <div className="space-y-2 sm:col-span-2">
             <Label htmlFor="pdfTemplate">PDF-Vorlage (Rechnungen & Angebote)</Label>
-            <Select name="pdfTemplate" defaultValue={org.pdfTemplate}>
-              <SelectTrigger id="pdfTemplate" className="w-full">
-                <SelectValue>
-                  {(value: string) => (value === "MODERN" ? "Modern (mit Akzentfarbe)" : "Standard")}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="STANDARD">Standard</SelectItem>
-                <SelectItem value="MODERN">Modern (mit Akzentfarbe)</SelectItem>
-              </SelectContent>
-            </Select>
+            <NativeSelect id="pdfTemplate" name="pdfTemplate" defaultValue={org.pdfTemplate}>
+              <option value="STANDARD">Standard</option>
+              <option value="MODERN">Modern (mit Akzentfarbe)</option>
+            </NativeSelect>
           </div>
         </CardContent>
       </Card>
@@ -228,23 +205,10 @@ export function SettingsForm({ org }: { org: OrgFormValues }) {
         <CardContent className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-2">
             <Label htmlFor="taxMode">Besteuerung</Label>
-            <Select name="taxMode" defaultValue={org.taxMode}>
-              <SelectTrigger id="taxMode" className="w-full">
-                <SelectValue>
-                  {(value: string) =>
-                    value === "KLEINUNTERNEHMER"
-                      ? "Kleinunternehmer (§19 UStG)"
-                      : "Regelbesteuerung"
-                  }
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="KLEINUNTERNEHMER">
-                  Kleinunternehmer (§19 UStG)
-                </SelectItem>
-                <SelectItem value="REGELBESTEUERUNG">Regelbesteuerung</SelectItem>
-              </SelectContent>
-            </Select>
+            <NativeSelect id="taxMode" name="taxMode" defaultValue={org.taxMode}>
+              <option value="KLEINUNTERNEHMER">Kleinunternehmer (§19 UStG)</option>
+              <option value="REGELBESTEUERUNG">Regelbesteuerung</option>
+            </NativeSelect>
           </div>
           <div className="space-y-2">
             <Label htmlFor="vatRatePercent">USt.-Satz (%)</Label>
@@ -323,9 +287,11 @@ export function SettingsForm({ org }: { org: OrgFormValues }) {
         </CardContent>
       </Card>
 
-      <Button type="submit" disabled={pending}>
-        {pending ? "Speichern…" : "Speichern"}
-      </Button>
+      <div className="bg-background sticky bottom-0 z-10 -mx-4 border-t px-4 py-3 md:static md:mx-0 md:border-0 md:p-0">
+        <Button type="submit" className="h-10 w-full md:h-8 md:w-auto" disabled={pending}>
+          {pending ? "Speichern…" : "Speichern"}
+        </Button>
+      </div>
     </form>
   );
 }

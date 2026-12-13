@@ -5,15 +5,10 @@ import { toast } from "sonner";
 import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { NumberInput } from "@/components/number-input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { NativeSelect } from "@/components/ui/native-select";
 import { DurationInput } from "@/components/duration-input";
 import { computeCalculation } from "@/lib/calculation";
 import { formatCurrency } from "@/lib/format";
@@ -145,20 +140,13 @@ export function CalculatorForm({
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="k-device">Gerät</Label>
-              <Select value={deviceId} onValueChange={(v) => v && setDeviceId(v)}>
-                <SelectTrigger id="k-device" className="w-full">
-                  <SelectValue>
-                    {(value: string) => devices.find((d) => d.id === value)?.name ?? "Gerät wählen"}
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  {devices.map((d) => (
-                    <SelectItem key={d.id} value={d.id}>
-                      {d.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <NativeSelect id="k-device" value={deviceId} onChange={(e) => setDeviceId(e.target.value)}>
+                {devices.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.name}
+                  </option>
+                ))}
+              </NativeSelect>
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="k-time">Druck-/Gravurzeit</Label>
@@ -170,33 +158,15 @@ export function CalculatorForm({
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="k-rate">Stundensatz (€)</Label>
-              <Input
-                id="k-rate"
-                type="number"
-                step="0.01"
-                value={hourlyRate}
-                onChange={(e) => setHourlyRate(Number(e.target.value) || 0)}
-              />
+              <NumberInput id="k-rate" value={hourlyRate} onValueChange={setHourlyRate} />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="k-electricity">Strompreis (€/kWh)</Label>
-              <Input
-                id="k-electricity"
-                type="number"
-                step="0.0001"
-                value={electricityPrice}
-                onChange={(e) => setElectricityPrice(Number(e.target.value) || 0)}
-              />
+              <NumberInput id="k-electricity" value={electricityPrice} onValueChange={setElectricityPrice} />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="k-margin">Gewinnmarge (%)</Label>
-              <Input
-                id="k-margin"
-                type="number"
-                step="1"
-                value={marginPercent}
-                onChange={(e) => setMarginPercent(Number(e.target.value) || 0)}
-              />
+              <NumberInput id="k-margin" value={marginPercent} onValueChange={setMarginPercent} />
             </div>
           </div>
 
@@ -221,45 +191,47 @@ export function CalculatorForm({
               </p>
             )}
             {lines.map((line, i) => (
-              <div key={i} className="flex items-center gap-2">
-                <Select
-                  value={line.materialId}
-                  onValueChange={(v) => v && updateLine(i, { materialId: v })}
-                >
-                  <SelectTrigger className="flex-1">
-                    <SelectValue>
-                      {(value: string) => {
-                        const m = materials.find((mat) => mat.id === value);
-                        return m ? `${m.name} (${m.type})` : "Material wählen";
-                      }}
-                    </SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
+              <div key={i} className="space-y-2 rounded-md border p-2">
+                <div className="flex items-center gap-2">
+                  <NativeSelect
+                    className="min-w-0 flex-1"
+                    aria-label="Material"
+                    value={line.materialId}
+                    onChange={(e) => updateLine(i, { materialId: e.target.value })}
+                  >
                     {materials.map((m) => (
-                      <SelectItem key={m.id} value={m.id}>
+                      <option key={m.id} value={m.id}>
                         {m.name} ({m.type})
-                      </SelectItem>
+                      </option>
                     ))}
-                  </SelectContent>
-                </Select>
-                <Input
-                  type="number"
-                  step="0.001"
-                  className="w-28"
-                  value={line.amount}
-                  onChange={(e) => updateLine(i, { amount: Number(e.target.value) || 0 })}
-                />
-                <span className="text-muted-foreground w-8 text-xs">
-                  {unitLabel[materials.find((m) => m.id === line.materialId)?.unit ?? ""] ?? ""}
-                </span>
-                <Button variant="ghost" size="icon-sm" onClick={() => removeLine(i)}>
-                  <Trash2 className="h-3.5 w-3.5" />
-                </Button>
+                  </NativeSelect>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="size-10 shrink-0 md:size-8"
+                    aria-label="Material entfernen"
+                    onClick={() => removeLine(i)}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </div>
+                <label className="flex items-center gap-2">
+                  <span className="text-muted-foreground text-xs">Verbrauch</span>
+                  <NumberInput
+                    className="w-28"
+                    value={line.amount}
+                    onValueChange={(amount) => updateLine(i, { amount })}
+                  />
+                  <span className="text-muted-foreground text-xs">
+                    {unitLabel[materials.find((m) => m.id === line.materialId)?.unit ?? ""] ?? ""}
+                  </span>
+                </label>
               </div>
             ))}
           </div>
 
-          <Button onClick={handleSave} disabled={isPending}>
+          <Button className="hidden lg:inline-flex" onClick={handleSave} disabled={isPending}>
             {isPending ? "Speichern…" : "Kalkulation speichern"}
           </Button>
         </CardContent>
@@ -282,6 +254,17 @@ export function CalculatorForm({
           </div>
         </CardContent>
       </Card>
+
+      {/* Handy/Tablet: Preis und Speichern bleiben unten sichtbar */}
+      <div className="bg-background sticky bottom-0 z-10 -mx-4 -mb-4 flex items-center justify-between gap-3 border-t px-4 py-3 md:-mx-6 md:-mb-6 md:px-6 lg:hidden">
+        <div>
+          <div className="text-muted-foreground text-xs">Verkaufspreis</div>
+          <div className="text-lg font-semibold">{formatCurrency(result?.sellingPrice ?? 0)}</div>
+        </div>
+        <Button className="h-10" onClick={handleSave} disabled={isPending}>
+          {isPending ? "Speichern…" : "Kalkulation speichern"}
+        </Button>
+      </div>
     </div>
   );
 }

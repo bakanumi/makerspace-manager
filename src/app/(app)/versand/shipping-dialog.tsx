@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import {
   Dialog,
+  DialogActions,
   DialogContent,
   DialogHeader,
   DialogTitle,
@@ -73,8 +74,8 @@ export function ShippingDialog({ option }: { option?: ShippingFormValues }) {
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-3">
           {option && <input type="hidden" name="id" value={option.id} />}
-          <div className="grid grid-cols-2 gap-3">
-            <div className="col-span-2 space-y-1.5">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="sm:col-span-2 space-y-1.5">
               <Label htmlFor="s-name">Bezeichnung</Label>
               <Input id="s-name" name="name" defaultValue={values.name} placeholder="z.B. Paket klein" required />
             </div>
@@ -93,11 +94,11 @@ export function ShippingDialog({ option }: { option?: ShippingFormValues }) {
               <Input id="s-cost" name="cost" type="number" step="0.01" defaultValue={values.cost} required />
             </div>
           </div>
-          <div className="flex justify-end gap-2 pt-2">
-            <Button type="submit" disabled={pending}>
+          <DialogActions>
+            <Button className="w-full sm:w-auto" type="submit" disabled={pending}>
               {pending ? "Speichern…" : "Speichern"}
             </Button>
-          </div>
+          </DialogActions>
         </form>
       </DialogContent>
     </Dialog>

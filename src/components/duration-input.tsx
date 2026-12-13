@@ -1,6 +1,6 @@
 "use client";
 
-import { Input } from "@/components/ui/input";
+import { NumberInput } from "@/components/number-input";
 
 export function DurationInput({
   id,
@@ -22,24 +22,18 @@ export function DurationInput({
 
   return (
     <div className="flex items-center gap-1.5">
-      <Input
+      <NumberInput
         id={id}
-        type="number"
-        min={0}
-        step={1}
         className="w-16"
         value={hours}
-        onChange={(e) => update(Number(e.target.value) || 0, minutes)}
+        onValueChange={(h) => update(Math.floor(h), minutes)}
       />
       <span className="text-muted-foreground text-sm">Std</span>
-      <Input
-        type="number"
-        min={0}
-        max={59}
-        step={1}
+      <NumberInput
+        aria-label="Minuten"
         className="w-16"
         value={minutes}
-        onChange={(e) => update(hours, Number(e.target.value) || 0)}
+        onValueChange={(m) => update(hours, Math.floor(m))}
       />
       <span className="text-muted-foreground text-sm">Min</span>
     </div>

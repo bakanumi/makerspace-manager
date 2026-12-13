@@ -5,12 +5,14 @@ import { toast } from "sonner";
 import { Plus, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { NumberInput } from "@/components/number-input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { NativeSelect } from "@/components/ui/native-select";
 import { ImageUpload } from "@/components/image-upload";
 import {
   Dialog,
+  DialogActions,
   DialogContent,
   DialogHeader,
   DialogTitle,
@@ -104,20 +106,20 @@ export function ProductDialog({
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-3">
           {product && <input type="hidden" name="id" value={product.id} />}
-          <div className="grid grid-cols-2 gap-3">
-            <div className="col-span-2 space-y-1.5">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="sm:col-span-2 space-y-1.5">
               <Label htmlFor="p-name">Name</Label>
               <Input id="p-name" name="name" defaultValue={values.name} required />
             </div>
-            <div className="col-span-2 space-y-1.5">
+            <div className="sm:col-span-2 space-y-1.5">
               <Label htmlFor="p-description">Beschreibung</Label>
               <Textarea id="p-description" name="description" defaultValue={values.description} rows={2} />
             </div>
-            <div className="col-span-2 space-y-1.5">
+            <div className="sm:col-span-2 space-y-1.5">
               <Label htmlFor="p-photoUrl">Foto (optional)</Label>
               <ImageUpload id="p-photoUrl" name="photoUrl" defaultValue={values.photoUrl} />
             </div>
-            <div className="col-span-2 space-y-1.5">
+            <div className="sm:col-span-2 space-y-1.5">
               <Label htmlFor="p-calculationId">Basiert auf Kalkulation</Label>
               <NativeSelect
                 id="p-calculationId"
@@ -135,21 +137,18 @@ export function ProductDialog({
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="p-salePrice">Verkaufspreis (€)</Label>
-              <Input
+              <NumberInput
                 id="p-salePrice"
                 name="salePrice"
-                type="number"
-                step="0.01"
                 value={salePrice}
-                onChange={(e) => setSalePrice(Number(e.target.value) || 0)}
-                required
+                onValueChange={setSalePrice}
               />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="p-stock">Lagerbestand (Stk)</Label>
               <Input id="p-stock" name="stock" type="number" step="1" defaultValue={values.stock} required />
             </div>
-            <div className="col-span-2 space-y-1.5">
+            <div className="sm:col-span-2 space-y-1.5">
               <Label htmlFor="p-weightGrams">Materialmenge pro Stück</Label>
               <Input
                 id="p-weightGrams"
@@ -165,11 +164,11 @@ export function ProductDialog({
               </p>
             </div>
           </div>
-          <div className="flex justify-end gap-2 pt-2">
-            <Button type="submit" disabled={pending}>
+          <DialogActions>
+            <Button className="w-full sm:w-auto" type="submit" disabled={pending}>
               {pending ? "Speichern…" : "Speichern"}
             </Button>
-          </div>
+          </DialogActions>
         </form>
       </DialogContent>
     </Dialog>

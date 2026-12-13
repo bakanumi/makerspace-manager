@@ -5,11 +5,13 @@ import { toast } from "sonner";
 import { Plus, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { NumberInput } from "@/components/number-input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { NativeSelect } from "@/components/ui/native-select";
 import {
   Dialog,
+  DialogActions,
   DialogContent,
   DialogHeader,
   DialogTitle,
@@ -96,12 +98,12 @@ export function DeviceDialog({ device }: { device?: DeviceFormValues }) {
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-3">
           {device && <input type="hidden" name="id" value={device.id} />}
-          <div className="grid grid-cols-2 gap-3">
-            <div className="col-span-2 space-y-1.5">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="sm:col-span-2 space-y-1.5">
               <Label htmlFor="d-name">Name</Label>
               <Input id="d-name" name="name" defaultValue={values.name} required />
             </div>
-            <div className="col-span-2 space-y-1.5">
+            <div className="sm:col-span-2 space-y-1.5">
               <Label htmlFor="d-type">Typ</Label>
               <NativeSelect
                 id="d-type"
@@ -115,14 +117,11 @@ export function DeviceDialog({ device }: { device?: DeviceFormValues }) {
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="d-wearFactor">Verschleißfaktor (€/h)</Label>
-              <Input
+              <NumberInput
                 id="d-wearFactor"
                 name="wearFactor"
-                type="number"
-                step="0.01"
                 value={wearFactor}
-                onChange={(e) => setWearFactor(Number(e.target.value) || 0)}
-                required
+                onValueChange={setWearFactor}
               />
             </div>
             <div className="space-y-1.5">
@@ -153,16 +152,16 @@ export function DeviceDialog({ device }: { device?: DeviceFormValues }) {
               <Label htmlFor="d-operatingHours">Betriebsstunden bisher</Label>
               <Input id="d-operatingHours" name="operatingHours" type="number" step="0.1" defaultValue={values.operatingHours} />
             </div>
-            <div className="col-span-2 space-y-1.5">
+            <div className="sm:col-span-2 space-y-1.5">
               <Label htmlFor="d-maintenanceNote">Wartungsnotiz</Label>
               <Textarea id="d-maintenanceNote" name="maintenanceNote" defaultValue={values.maintenanceNote} rows={2} />
             </div>
           </div>
-          <div className="flex justify-end gap-2 pt-2">
-            <Button type="submit" disabled={pending}>
+          <DialogActions>
+            <Button className="w-full sm:w-auto" type="submit" disabled={pending}>
               {pending ? "Speichern…" : "Speichern"}
             </Button>
-          </div>
+          </DialogActions>
         </form>
       </DialogContent>
     </Dialog>
