@@ -16,6 +16,8 @@ import { formatCurrency, formatDate } from "@/lib/format";
 import { NewInvoiceButton } from "./new-invoice-button";
 import { CorrectionInvoiceButton } from "./correction-invoice-button";
 import { ReissueInvoiceButton } from "./reissue-invoice-button";
+import { DeleteInvoiceButton } from "./delete-invoice-button";
+import { isLatestNumber } from "@/lib/invoice-number";
 
 export default async function RechnungenPage() {
   const organizationId = await requireOrgId();
@@ -157,6 +159,9 @@ export default async function RechnungenPage() {
                       </TableCell>
                       <TableCell>
                         <div className="flex justify-end gap-1">
+                          {isLatestNumber(inv.number, org.invoiceCounter) && (
+                            <DeleteInvoiceButton invoiceId={inv.id} number={inv.number} />
+                          )}
                           {canReissue && <ReissueInvoiceButton orderId={inv.orderId} />}
                           {isActive && <CorrectionInvoiceButton invoiceId={inv.id} />}
                           <a
