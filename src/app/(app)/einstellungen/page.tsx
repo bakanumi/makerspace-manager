@@ -2,11 +2,15 @@ import { prisma } from "@/lib/prisma";
 import { requireSession } from "@/lib/session";
 import { SettingsForm } from "./settings-form";
 import { SecuritySettings } from "./security-settings";
+import { SenderForm } from "./sender-form";
 
 export default async function EinstellungenPage() {
   const session = await requireSession();
   const org = await prisma.organization.findUniqueOrThrow({
     where: { id: session.user.organizationId },
+  });
+  const sender = await prisma.senderProfile.findUnique({
+    where: { organizationId: org.id },
   });
   const user = await prisma.user.findUniqueOrThrow({
     where: { id: session.user.id },
@@ -54,6 +58,7 @@ export default async function EinstellungenPage() {
           invoiceFooterText: org.invoiceFooterText ?? "",
         }}
       />
+      <SenderForm sender={sender} />
       <SecuritySettings
         mfaEnabled={!!user.totpEnabledAt}
         recoveryCodesLeft={user.recoveryCodes.length}

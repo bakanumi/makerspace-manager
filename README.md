@@ -1,9 +1,10 @@
-# Werkstatt Manager
+# Business Manager
 
 Webbasierte App für 3D-Druck & Lasergravur-Business: Inventar (Material &
 Geräte), Kalkulator (Material-, Strom- und Verschleißkosten), Kunden &
 Bestellungen mit automatischem Lagerabzug, Fertigprodukte sowie
-Rechnungsstellung (PDF, Kleinunternehmerregelung §19 UStG).
+Rechnungsstellung (PDF, Kleinunternehmerregelung §19 UStG; auch frei erfasst ohne
+Bestellung, z. B. für Webdesign).
 
 Läuft im Browser auf PC & Smartphone (responsives Layout, Sidebar am Desktop,
 Menü-Sheet am Handy).

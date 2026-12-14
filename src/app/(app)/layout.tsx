@@ -20,7 +20,7 @@ export default async function AppLayout({
 
   return (
     <AppShell
-      orgName={organization?.name ?? "Werkstatt Manager"}
+      orgName={organization?.name ?? "Business Manager"}
       userName={session!.user.email ?? ""}
       onSignOut={handleSignOut}
     >

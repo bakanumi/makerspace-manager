@@ -62,7 +62,7 @@ export function verifyTotp(secret: string, code: string, lastStep: number | null
 }
 
 export function otpauthUri(secret: string, account: string) {
-  const issuer = "Werkstatt Manager";
+  const issuer = "Business Manager";
   return `otpauth://totp/${encodeURIComponent(issuer)}:${encodeURIComponent(account)}?secret=${secret}&issuer=${encodeURIComponent(issuer)}&algorithm=SHA1&digits=${DIGITS}&period=${PERIOD_SECONDS}`;
 }
 
