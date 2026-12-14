@@ -71,7 +71,7 @@ export async function renderInvoicePdf(model: InvoiceModel, look: PdfLook): Prom
       items: model.lines.map((l) => ({
         name: l.name,
         quantity: l.quantity,
-        unit: l.unit && l.unit !== "C62" ? unitShort(l.unit) : undefined,
+        unit: l.unit && l.unit !== "C62" ? unitShort(l.unit, l.quantity) : undefined,
         description: l.description ?? undefined,
         unitPrice: euro(l.unitPriceCents),
         total: euro(lineCents(l)),

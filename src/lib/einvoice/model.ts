@@ -4,6 +4,7 @@ import {
   type FacturXInvoiceInput,
   type TradePartyInput,
 } from "@stackforge-eu/factur-x";
+import { customUnit, unitCode } from "@/lib/units";
 
 /**
  * Alle Angaben einer ausgestellten Rechnung. Daraus entstehen PDF und XML, und das
@@ -193,9 +194,16 @@ export function toFacturXInput(model: InvoiceModel): FacturXInvoiceInput {
     lines: model.lines.map((line, i) => ({
       id: String(i + 1),
       name: line.name,
-      description: line.description || [line.material, line.color].filter(Boolean).join(", ") || undefined,
+      description:
+        [
+          line.description || [line.material, line.color].filter(Boolean).join(", "),
+          // eine eigene Einheit steht sonst nur im PDF
+          customUnit(line.unit) && `Einheit: ${customUnit(line.unit)}`,
+        ]
+          .filter(Boolean)
+          .join(" · ") || undefined,
       quantity: line.quantity,
-      unitCode: line.unit ?? "C62", // Standard: Stück
+      unitCode: unitCode(line.unit),
       unitPrice: euro(line.unitPriceCents),
       lineTotal: euro(lineCents(line)),
       vatCategoryCode: category,
