@@ -301,6 +301,7 @@ model Coupon {
   createdAt      DateTime     @default(now())
 
   orders Order[]
+  invoices Invoice[]
 
   @@unique([organizationId, code])
   @@index([organizationId])
@@ -418,6 +419,9 @@ model Invoice {
   // leer = Hauptfirma, sonst der zweite Firmenname
   senderId          String?
   sender            SenderProfile? @relation(fields: [senderId], references: [id], onDelete: Restrict)
+  // bei frei erfassten Rechnungen eingelöster Rabattcode
+  couponId          String?
+  coupon            Coupon?      @relation(fields: [couponId], references: [id], onDelete: SetNull)
   number            String
   issuedAt          DateTime     @default(now())
   // Leistungs-/Lieferdatum; leer = wie Rechnungsdatum (Altbestand)
