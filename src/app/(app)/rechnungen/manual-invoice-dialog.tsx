@@ -46,12 +46,19 @@ const lineTotal = (row: Row) => Math.round(row.quantity * row.unitPrice * 100 + 
 export function ManualInvoiceDialog({
   customers,
   taxMode,
+  mainName,
+  sender,
 }: {
   customers: { id: string; name: string }[];
   taxMode: "KLEINUNTERNEHMER" | "REGELBESTEUERUNG";
+  mainName: string;
+  /** zweiter Firmenname, falls eingerichtet */
+  sender: { id: string; name: string } | null;
 }) {
   const [open, setOpen] = useState(false);
   const [customerId, setCustomerId] = useState("");
+  // frei erfasste Rechnungen sind meist die des zweiten Geschäfts
+  const [senderId, setSenderId] = useState(sender?.id ?? "");
   const [serviceDay, setServiceDay] = useState("");
   const [rows, setRows] = useState<Row[]>([emptyRow(1)]);
   const [isPending, startTransition] = useTransition();
@@ -79,6 +86,7 @@ export function ManualInvoiceDialog({
     startTransition(async () => {
       const res = await createManualInvoice({
         customerId,
+        senderId: senderId || null,
         serviceDay,
         items: rows.map((row) => ({
           name: row.name,
@@ -111,6 +119,15 @@ export function ManualInvoiceDialog({
           <DialogTitle>Neue Rechnung</DialogTitle>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-3">
+          {sender && (
+            <div className="space-y-1.5">
+              <Label htmlFor="mi-sender">Absender</Label>
+              <NativeSelect id="mi-sender" value={senderId} onChange={(e) => setSenderId(e.target.value)}>
+                <option value={sender.id}>{sender.name}</option>
+                <option value="">{mainName}</option>
+              </NativeSelect>
+            </div>
+          )}
           <div className="space-y-1.5">
             <Label htmlFor="mi-customer">Kunde</Label>
             <NativeSelect id="mi-customer" value={customerId} onChange={(e) => setCustomerId(e.target.value)}>

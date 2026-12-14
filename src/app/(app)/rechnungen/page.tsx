@@ -28,6 +28,7 @@ export default async function RechnungenPage() {
       where: { organizationId },
       orderBy: { issuedAt: "desc" },
       include: {
+        sender: true,
         customer: true,
         order: { include: { customer: true } },
         correction: true,
@@ -56,6 +57,11 @@ export default async function RechnungenPage() {
     select: { id: true, name: true },
   });
 
+  const sender = await prisma.senderProfile.findUnique({
+    where: { organizationId },
+    select: { id: true, name: true },
+  });
+
   const latestInvoiceIdByOrder = new Map<string, string>();
   for (const inv of invoices) {
     if (inv.orderId && !latestInvoiceIdByOrder.has(inv.orderId)) {
@@ -72,7 +78,12 @@ export default async function RechnungenPage() {
             Aus Bestellungen oder frei erfasst, als ZUGFeRD-E-Rechnung
           </p>
         </div>
-        <ManualInvoiceDialog customers={customers} taxMode={org.taxMode} />
+        <ManualInvoiceDialog
+          customers={customers}
+          taxMode={org.taxMode}
+          mainName={org.name}
+          sender={sender}
+        />
       </div>
 
       {sellerMissing.length > 0 && (
@@ -157,6 +168,11 @@ export default async function RechnungenPage() {
                             E-Rechnung
                           </Badge>
                         )}
+                        {inv.sender && (
+                          <Badge variant="secondary" className="ml-2">
+                            {inv.sender.name}
+                          </Badge>
+                        )}
                         {inv.correctsInvoiceId && (
                           <Badge variant="secondary" className="ml-2">
                             Korrektur
@@ -172,7 +188,7 @@ export default async function RechnungenPage() {
                       </TableCell>
                       <TableCell>
                         <div className="flex justify-end gap-1">
-                          {isLatestNumber(inv.number, org.invoiceCounter) && (
+                          {isLatestNumber(inv.number, inv.sender?.invoiceCounter ?? org.invoiceCounter) && (
                             <DeleteInvoiceButton invoiceId={inv.id} number={inv.number} />
                           )}
                           {canReissue && <ReissueInvoiceButton orderId={inv.orderId!} />}

@@ -3,6 +3,7 @@ import { isoDay as isoDate } from "@/lib/dates";
 import type { InvoiceModel } from "./model";
 import { cents, lineCents, missingFields, vatCentsFor } from "./model";
 import { buildZugferd, type PdfLook } from "./pdf";
+import { issuerFor } from "@/lib/invoice-issuer";
 
 function addDays(isoDay: string, days: number) {
   const date = new Date(`${isoDay}T12:00:00Z`);
@@ -15,6 +16,7 @@ function loadInvoice(organizationId: string, id: string) {
     where: { id, organizationId },
     include: {
       organization: true,
+      sender: true,
       customer: true,
       items: { orderBy: { position: "asc" } },
       correctsInvoice: { include: { document: { select: { data: true } } } },
@@ -38,13 +40,13 @@ function loadInvoice(organizationId: string, id: string) {
 
 type LoadedInvoice = NonNullable<Awaited<ReturnType<typeof loadInvoice>>>;
 
-export function lookFor(org: LoadedInvoice["organization"]): PdfLook {
+export function lookFor({ organization: org, sender }: LoadedInvoice): PdfLook {
   return {
     pdfTemplate: org.pdfTemplate,
-    logoUrl: org.logoUrl,
-    footerText: org.invoiceFooterText,
-    showPhone: org.invoiceShowPhone,
-    showEmail: org.invoiceShowEmail,
+    logoUrl: sender ? sender.logoUrl : org.logoUrl,
+    footerText: sender ? sender.invoiceFooterText : org.invoiceFooterText,
+    showPhone: sender ? true : org.invoiceShowPhone,
+    showEmail: sender ? true : org.invoiceShowEmail,
   };
 }
 
@@ -54,6 +56,7 @@ export function lookFor(org: LoadedInvoice["organization"]): PdfLook {
  */
 function buildModel(invoice: LoadedInvoice): { model: InvoiceModel; consistent: boolean } {
   const { organization: org, order } = invoice;
+  const issuer = issuerFor(org, invoice.sender);
   // frei erfasste Rechnungen haben einen eigenen Kunden, sonst den der Bestellung
   const customer = (invoice.customer ?? order?.customer)!;
   const issueDate = isoDate(invoice.issuedAt);
@@ -72,22 +75,22 @@ function buildModel(invoice: LoadedInvoice): { model: InvoiceModel; consistent: 
     netCents,
     vatCents,
     grossCents: netCents + vatCents,
-    payment: { iban: org.iban, bic: org.bic, accountName: org.bankAccountName },
+    payment: { iban: issuer.iban, bic: issuer.bic, accountName: issuer.bankAccountName },
   };
   // Rundung früherer Rechnungen darf höchstens um 1 Cent abweichen
   const grossMatches = Math.abs(head.grossCents - storedGrossCents) <= 1;
 
   const parties = {
     seller: {
-      name: org.name,
-      addressLine1: org.addressLine1,
-      addressLine2: org.addressLine2,
-      postalCode: org.postalCode,
-      city: org.city,
-      country: org.country,
-      email: org.email,
-      phone: org.phone,
-      taxId: org.taxId,
+      name: issuer.name,
+      addressLine1: issuer.addressLine1,
+      addressLine2: issuer.addressLine2,
+      postalCode: issuer.postalCode,
+      city: issuer.city,
+      country: issuer.country,
+      email: issuer.email,
+      phone: issuer.phone,
+      taxId: issuer.taxId,
     },
     buyer: {
       name: customer.name,
@@ -234,7 +237,7 @@ export async function getEInvoice(
   }
 
   const { model, consistent } = buildModel(invoice);
-  const look = lookFor(invoice.organization);
+  const look = lookFor(invoice);
   const fail = (reason: string) => ({
     ok: false as const,
     number: invoice.number,

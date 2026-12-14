@@ -117,6 +117,7 @@ model Organization {
   coupons       Coupon[]
   giftVouchers  GiftVoucher[]
   incomingInvoices IncomingInvoice[]
+  senderProfile SenderProfile?
 }
 
 model User {
@@ -414,6 +415,9 @@ model Invoice {
   customerId        String?
   customer          Customer?    @relation(fields: [customerId], references: [id], onDelete: Restrict)
   items             InvoiceItem[]
+  // leer = Hauptfirma, sonst der zweite Firmenname
+  senderId          String?
+  sender            SenderProfile? @relation(fields: [senderId], references: [id], onDelete: Restrict)
   number            String
   issuedAt          DateTime     @default(now())
   // Leistungs-/Lieferdatum; leer = wie Rechnungsdatum (Altbestand)
@@ -434,6 +438,30 @@ model Invoice {
   @@unique([organizationId, number])
   @@index([organizationId])
   @@index([orderId])
+}
+
+// Zweiter Firmenname (z.B. Webdesign) mit eigenem Nummernkreis. Leere Angaben zu
+// Adresse, Steuernummer und Bank werden von der Hauptfirma übernommen.
+model SenderProfile {
+  id                  String       @id @default(cuid())
+  organizationId      String       @unique
+  organization        Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name                String
+  addressLine1        String?
+  addressLine2        String?
+  postalCode          String?
+  city                String?
+  email               String?
+  phone               String?
+  taxId               String?
+  iban                String?
+  bic                 String?
+  bankAccountName     String?
+  logoUrl             String?
+  invoiceFooterText   String?
+  invoiceNumberPrefix String       @default("WW")
+  invoiceCounter      Int          @default(0)
+  invoices            Invoice[]
 }
 
 // Position einer frei erfassten Rechnung

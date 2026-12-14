@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireOrgId } from "@/lib/session";
 import { dayToDate, isValidDay } from "@/lib/dates";
@@ -82,12 +83,25 @@ export async function createInvoiceForOrder(orderId: string, serviceDay: string)
   }
 }
 
+/** Vergibt die nächste Nummer im Kreis des Absenders (leer = Hauptfirma) */
+async function takeInvoiceNumber(
+  tx: Prisma.TransactionClient,
+  organizationId: string,
+  senderId: string | null
+) {
+  // erst hochzählen, dann lesen: so bekommt jede Rechnung sicher eine eigene Nummer
+  const data = { invoiceCounter: { increment: 1 } };
+  const series = senderId
+    ? await tx.senderProfile.update({ where: { id: senderId, organizationId }, data })
+    : await tx.organization.update({ where: { id: organizationId }, data });
+  return `${series.invoiceNumberPrefix}-${String(series.invoiceCounter).padStart(4, "0")}`;
+}
+
 export async function createCorrectionInvoice(originalInvoiceId: string): Promise<InvoiceState> {
   const organizationId = await requireOrgId();
 
   try {
     const invoice = await prisma.$transaction(async (tx) => {
-      const org = await tx.organization.findUniqueOrThrow({ where: { id: organizationId } });
       const original = await tx.invoice.findUniqueOrThrow({
         where: { id: originalInvoiceId, organizationId },
         include: { correction: true },
@@ -97,17 +111,12 @@ export async function createCorrectionInvoice(originalInvoiceId: string): Promis
         throw new Error("Für diese Rechnung existiert bereits eine Korrekturrechnung");
       }
 
-      const nextCounter = org.invoiceCounter + 1;
-      const number = `${org.invoiceNumberPrefix}-${String(nextCounter).padStart(4, "0")}`;
-
-      await tx.organization.update({
-        where: { id: organizationId },
-        data: { invoiceCounter: nextCounter },
-      });
+      const number = await takeInvoiceNumber(tx, organizationId, original.senderId);
 
       return tx.invoice.create({
         data: {
           organizationId,
+          senderId: original.senderId,
           orderId: original.orderId,
           customerId: original.customerId,
           number,
@@ -245,16 +254,25 @@ export async function deleteLatestInvoice(invoiceId: string): Promise<InvoiceSta
       const org = await tx.organization.findUniqueOrThrow({ where: { id: organizationId } });
       const invoice = await tx.invoice.findUniqueOrThrow({
         where: { id: invoiceId, organizationId },
+        include: { sender: true },
       });
-      if (!isLatestNumber(invoice.number, org.invoiceCounter)) {
+      // jeder Absender hat seinen eigenen Nummernkreis
+      const counter = invoice.sender?.invoiceCounter ?? org.invoiceCounter;
+      if (!isLatestNumber(invoice.number, counter)) {
         throw new Error("Nur die neueste Rechnung kann gelöscht werden");
       }
 
       // bedingt: falls gleichzeitig eine neue Rechnung entstand, wird abgebrochen
-      const released = await tx.organization.updateMany({
-        where: { id: organizationId, invoiceCounter: org.invoiceCounter },
-        data: { invoiceCounter: org.invoiceCounter - 1 },
-      });
+      const data = { invoiceCounter: counter - 1 };
+      const released = invoice.senderId
+        ? await tx.senderProfile.updateMany({
+            where: { id: invoice.senderId, organizationId, invoiceCounter: counter },
+            data,
+          })
+        : await tx.organization.updateMany({
+            where: { id: organizationId, invoiceCounter: counter },
+            data,
+          });
       if (released.count !== 1) throw new Error("Bitte versuche es noch einmal");
 
       // die gespeicherte E-Rechnung wird mitgelöscht (Cascade)
@@ -270,6 +288,7 @@ export async function deleteLatestInvoice(invoiceId: string): Promise<InvoiceSta
 
 const manualInvoiceSchema = z.object({
   customerId: z.string().min(1, "Kunde fehlt"),
+  senderId: z.string().nullable(),
   serviceDay: z.string().refine(isValidDay, "Bitte ein gültiges Leistungsdatum wählen"),
   items: z
     .array(
@@ -317,18 +336,15 @@ export async function createManualInvoice(input: ManualInvoiceInput): Promise<In
       });
       if (!customer) throw new Error("Kunde nicht gefunden");
 
-      // erst hochzählen, dann lesen: so bekommt jede Rechnung sicher eine eigene Nummer
-      const org = await tx.organization.update({
-        where: { id: organizationId },
-        data: { invoiceCounter: { increment: 1 } },
-      });
-      const number = `${org.invoiceNumberPrefix}-${String(org.invoiceCounter).padStart(4, "0")}`;
+      const org = await tx.organization.findUniqueOrThrow({ where: { id: organizationId } });
+      const number = await takeInvoiceNumber(tx, organizationId, data.senderId);
       const totalNet = netCents / 100;
 
       return tx.invoice.create({
         data: {
           organizationId,
           customerId: customer.id,
+          senderId: data.senderId,
           number,
           serviceDate: dayToDate(data.serviceDay),
           totalNet,
