@@ -64,7 +64,11 @@ export type DocumentPdfProps = {
   items: {
     name: string;
     quantity: number;
+    unit?: string;
+    description?: string;
     unitPrice: number;
+    /** gerundeter Zeilenbetrag, sonst Menge × Einzelpreis */
+    total?: number;
     color?: string | null;
     material?: string | null;
   }[];
@@ -93,6 +97,8 @@ export function InvoicePdf({
 }: DocumentPdfProps) {
   const vatAmount = totalGross - totalNet;
   const accent = accentByTemplate[pdfTemplate];
+  // Material/Farbe nur, wenn die Rechnung aus der Werkstatt stammt
+  const hasMaterial = items.some((i) => i.material || i.color);
 
   const styles = StyleSheet.create({
     // unten Platz freihalten, damit lange Rechnungen nicht in die Fußzeile laufen
@@ -216,25 +222,35 @@ export function InvoicePdf({
 
         <View style={styles.table}>
           <View style={styles.tableHeader}>
-            <Text style={styles.colName}>Produkt</Text>
-            <Text style={styles.colMaterial}>Material</Text>
-            <Text style={styles.colColor}>Farbe</Text>
+            <Text style={styles.colName}>{hasMaterial ? "Produkt" : "Leistung"}</Text>
+            {hasMaterial && <Text style={styles.colMaterial}>Material</Text>}
+            {hasMaterial && <Text style={styles.colColor}>Farbe</Text>}
             <Text style={styles.colQty}>Menge</Text>
             <Text style={styles.colPrice}>Einzelpreis</Text>
             <Text style={styles.colTotal}>Gesamt</Text>
           </View>
           {items.map((item, i) => (
             <View key={i} style={styles.tableRow}>
-              <Text style={styles.colName}>{item.name}</Text>
-              <Text style={styles.colMaterial}>{item.material || "–"}</Text>
-              <View style={styles.colColor}>
-                {item.color && isHexColor(item.color) && (
-                  <View style={[styles.colorDot, { backgroundColor: item.color }]} />
+              <View style={[styles.colName, { paddingRight: 8 }]}>
+                <Text>{item.name}</Text>
+                {item.description && (
+                  <Text style={{ fontSize: 8, color: "#666", marginTop: 1 }}>{item.description}</Text>
                 )}
               </View>
-              <Text style={styles.colQty}>{item.quantity}</Text>
+              {hasMaterial && <Text style={styles.colMaterial}>{item.material || "–"}</Text>}
+              {hasMaterial && (
+                <View style={styles.colColor}>
+                  {item.color && isHexColor(item.color) && (
+                    <View style={[styles.colorDot, { backgroundColor: item.color }]} />
+                  )}
+                </View>
+              )}
+              <Text style={styles.colQty}>
+                {new Intl.NumberFormat("de-DE", { maximumFractionDigits: 3 }).format(item.quantity)}
+                {item.unit ? ` ${item.unit}` : ""}
+              </Text>
               <Text style={styles.colPrice}>{fmt(item.unitPrice)}</Text>
-              <Text style={styles.colTotal}>{fmt(item.unitPrice * item.quantity)}</Text>
+              <Text style={styles.colTotal}>{fmt(item.total ?? item.unitPrice * item.quantity)}</Text>
             </View>
           ))}
         </View>

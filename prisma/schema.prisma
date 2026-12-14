@@ -263,6 +263,7 @@ model Customer {
   updatedAt      DateTime     @updatedAt
 
   orders        Order[]
+  invoices      Invoice[]
   quotes        Quote[]
   giftVouchers  GiftVoucher[]
 
@@ -406,8 +407,13 @@ model Invoice {
   id                String       @id @default(cuid())
   organizationId    String
   organization      Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  orderId           String
-  order             Order        @relation(fields: [orderId], references: [id])
+  // entweder aus einer Bestellung ...
+  orderId           String?
+  order             Order?       @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  // ... oder frei erfasst, mit eigenem Kunden und eigenen Positionen
+  customerId        String?
+  customer          Customer?    @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  items             InvoiceItem[]
   number            String
   issuedAt          DateTime     @default(now())
   // Leistungs-/Lieferdatum; leer = wie Rechnungsdatum (Altbestand)
@@ -428,6 +434,22 @@ model Invoice {
   @@unique([organizationId, number])
   @@index([organizationId])
   @@index([orderId])
+}
+
+// Position einer frei erfassten Rechnung
+model InvoiceItem {
+  id          String  @id @default(cuid())
+  invoiceId   String
+  invoice     Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  position    Int
+  name        String
+  description String?
+  quantity    Decimal @db.Decimal(12, 3)
+  // Einheit als UN/ECE-Code (C62 = Stück, HUR = Stunde, ...)
+  unit        String  @default("C62")
+  unitPrice   Decimal @db.Decimal(12, 2)
+
+  @@index([invoiceId])
 }
 
 // Die beim Ausstellen erzeugte E-Rechnung. Wird nie neu erzeugt, damit eine

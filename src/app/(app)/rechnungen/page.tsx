@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/table";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { NewInvoiceButton } from "./new-invoice-button";
+import { ManualInvoiceDialog } from "./manual-invoice-dialog";
 import { CorrectionInvoiceButton } from "./correction-invoice-button";
 import { ReissueInvoiceButton } from "./reissue-invoice-button";
 import { DeleteInvoiceButton } from "./delete-invoice-button";
@@ -27,6 +28,7 @@ export default async function RechnungenPage() {
       where: { organizationId },
       orderBy: { issuedAt: "desc" },
       include: {
+        customer: true,
         order: { include: { customer: true } },
         correction: true,
         document: { select: { createdAt: true } },
@@ -48,20 +50,29 @@ export default async function RechnungenPage() {
     !org.iban && "IBAN",
   ].filter(Boolean);
 
+  const customers = await prisma.customer.findMany({
+    where: { organizationId },
+    orderBy: { name: "asc" },
+    select: { id: true, name: true },
+  });
+
   const latestInvoiceIdByOrder = new Map<string, string>();
   for (const inv of invoices) {
-    if (!latestInvoiceIdByOrder.has(inv.orderId)) {
+    if (inv.orderId && !latestInvoiceIdByOrder.has(inv.orderId)) {
       latestInvoiceIdByOrder.set(inv.orderId, inv.id);
     }
   }
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold">Rechnungen</h1>
-        <p className="text-muted-foreground text-sm">
-          Rechnungen aus Bestellungen erstellen und als ZUGFeRD-E-Rechnung herunterladen
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold">Rechnungen</h1>
+          <p className="text-muted-foreground text-sm">
+            Aus Bestellungen oder frei erfasst, als ZUGFeRD-E-Rechnung
+          </p>
+        </div>
+        <ManualInvoiceDialog customers={customers} taxMode={org.taxMode} />
       </div>
 
       {sellerMissing.length > 0 && (
@@ -132,9 +143,11 @@ export default async function RechnungenPage() {
               <TableBody>
                 {invoices.map((inv) => {
                   const isActive = !inv.correctsInvoiceId && !inv.correction;
+                  // "Aktualisieren" gibt es nur für Rechnungen aus einer Bestellung
                   const canReissue =
+                    !!inv.order &&
                     inv.order.status !== "STORNIERT" &&
-                    latestInvoiceIdByOrder.get(inv.orderId) === inv.id;
+                    latestInvoiceIdByOrder.get(inv.order.id) === inv.id;
                   return (
                     <TableRow key={inv.id}>
                       <TableCell className="font-medium">
@@ -150,7 +163,7 @@ export default async function RechnungenPage() {
                           </Badge>
                         )}
                       </TableCell>
-                      <TableCell>{inv.order.customer.name}</TableCell>
+                      <TableCell>{(inv.customer ?? inv.order?.customer)?.name}</TableCell>
                       <TableCell className="text-muted-foreground hidden sm:table-cell">
                         {formatDate(inv.issuedAt)}
                       </TableCell>
@@ -162,7 +175,7 @@ export default async function RechnungenPage() {
                           {isLatestNumber(inv.number, org.invoiceCounter) && (
                             <DeleteInvoiceButton invoiceId={inv.id} number={inv.number} />
                           )}
-                          {canReissue && <ReissueInvoiceButton orderId={inv.orderId} />}
+                          {canReissue && <ReissueInvoiceButton orderId={inv.orderId!} />}
                           {isActive && <CorrectionInvoiceButton invoiceId={inv.id} />}
                           <a
                             href={`/rechnungen/${inv.id}/xml`}

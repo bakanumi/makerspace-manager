@@ -27,6 +27,9 @@ export type InvoiceModel = {
     unitPriceCents: number;
     material: string | null;
     color: string | null;
+    /** nur bei frei erfassten Positionen */
+    unit?: string;
+    description?: string | null;
   }[];
   discountCents: number;
   voucherCents: number;
@@ -81,6 +84,12 @@ export function countryCode(country: string): string | null {
 }
 
 export const cents = (value: number) => Math.round(value * 100);
+
+/** Zeilenbetrag in Cent. Kaufmännisch gerundet, bei Storno exakt das Negative. */
+export function lineCents(line: { quantity: number; unitPriceCents: number }) {
+  const value = line.quantity * line.unitPriceCents;
+  return Math.sign(value) * Math.round(Math.abs(value) + 1e-7);
+}
 
 /** USt. kaufmännisch gerundet, auf ganzzahligen Cent gerechnet */
 export function vatCentsFor(netCents: number, ratePercent: number) {
@@ -139,7 +148,7 @@ export function toFacturXInput(model: InvoiceModel): FacturXInvoiceInput {
       : VatCategoryCode.STANDARD_RATE;
   const euro = (c: number) => c / 100;
 
-  const lineTotalCents = model.lines.reduce((sum, l) => sum + l.quantity * l.unitPriceCents, 0);
+  const lineTotalCents = model.lines.reduce((sum, l) => sum + lineCents(l), 0);
 
   const allowance = (amountCents: number, reason: string, isCharge = false) => ({
     isCharge,
@@ -184,11 +193,11 @@ export function toFacturXInput(model: InvoiceModel): FacturXInvoiceInput {
     lines: model.lines.map((line, i) => ({
       id: String(i + 1),
       name: line.name,
-      description: [line.material, line.color].filter(Boolean).join(", ") || undefined,
+      description: line.description || [line.material, line.color].filter(Boolean).join(", ") || undefined,
       quantity: line.quantity,
-      unitCode: "C62", // Stück
+      unitCode: line.unit ?? "C62", // Standard: Stück
       unitPrice: euro(line.unitPriceCents),
-      lineTotal: euro(line.quantity * line.unitPriceCents),
+      lineTotal: euro(lineCents(line)),
       vatCategoryCode: category,
       vatRatePercent: rate,
     })),

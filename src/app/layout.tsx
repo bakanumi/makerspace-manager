@@ -5,8 +5,9 @@ import { auth } from "@/auth";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Werkstatt Manager",
-  description: "Inventar, Kalkulation, Kunden & Rechnungen für 3D-Druck und Lasergravur",
+  title: "Business Manager",
+  description: "Kunden, Angebote, Rechnungen und Werkstatt für 3D-Druck, Lasergravur und Webdesign",
+  appleWebApp: { title: "Business" },
 };
 
 export const viewport: Viewport = {

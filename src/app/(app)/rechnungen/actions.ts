@@ -1,11 +1,13 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireOrgId } from "@/lib/session";
 import { dayToDate, isValidDay } from "@/lib/dates";
 import { archiveEInvoices } from "@/lib/einvoice/invoice";
-import { cents, vatCentsFor } from "@/lib/einvoice/model";
+import { cents, lineCents, vatCentsFor } from "@/lib/einvoice/model";
+import { unitCodes } from "@/lib/units";
 import { isLatestNumber } from "@/lib/invoice-number";
 
 export type InvoiceState = { error?: string; success?: boolean; id?: string };
@@ -107,6 +109,7 @@ export async function createCorrectionInvoice(originalInvoiceId: string): Promis
         data: {
           organizationId,
           orderId: original.orderId,
+          customerId: original.customerId,
           number,
           serviceDate: original.serviceDate ?? original.issuedAt,
           totalNet: original.totalNet.negated(),
@@ -262,5 +265,85 @@ export async function deleteLatestInvoice(invoiceId: string): Promise<InvoiceSta
     return { success: true };
   } catch (err) {
     return { error: err instanceof Error ? err.message : "Fehler beim Löschen" };
+  }
+}
+
+const manualInvoiceSchema = z.object({
+  customerId: z.string().min(1, "Kunde fehlt"),
+  serviceDay: z.string().refine(isValidDay, "Bitte ein gültiges Leistungsdatum wählen"),
+  items: z
+    .array(
+      z.object({
+        name: z.string().trim().min(1, "Jede Position braucht eine Bezeichnung").max(200),
+        description: z.string().trim().max(1000).optional(),
+        quantity: z.number().min(0.001, "Die Menge muss größer als 0 sein").max(100000),
+        unit: z.enum(unitCodes),
+        unitPrice: z.number().min(0).max(1000000),
+      })
+    )
+    .min(1, "Mindestens eine Position nötig")
+    .max(100),
+});
+
+export type ManualInvoiceInput = z.input<typeof manualInvoiceSchema>;
+
+/** Rechnung ohne Bestellung, z.B. für Dienstleistungen */
+export async function createManualInvoice(input: ManualInvoiceInput): Promise<InvoiceState> {
+  const organizationId = await requireOrgId();
+  const parsed = manualInvoiceSchema.safeParse(input);
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? "Ungültige Eingabe" };
+  }
+  const data = parsed.data;
+
+  const items = data.items.map((item, position) => ({
+    position,
+    name: item.name,
+    description: item.description || null,
+    quantity: Math.round(item.quantity * 1000) / 1000,
+    unit: item.unit,
+    unitPrice: cents(item.unitPrice) / 100,
+  }));
+  const netCents = items.reduce(
+    (sum, i) => sum + lineCents({ quantity: i.quantity, unitPriceCents: cents(i.unitPrice) }),
+    0
+  );
+  if (netCents <= 0) return { error: "Der Rechnungsbetrag muss größer als 0 sein" };
+
+  try {
+    const invoice = await prisma.$transaction(async (tx) => {
+      const customer = await tx.customer.findUnique({
+        where: { id: data.customerId, organizationId },
+      });
+      if (!customer) throw new Error("Kunde nicht gefunden");
+
+      // erst hochzählen, dann lesen: so bekommt jede Rechnung sicher eine eigene Nummer
+      const org = await tx.organization.update({
+        where: { id: organizationId },
+        data: { invoiceCounter: { increment: 1 } },
+      });
+      const number = `${org.invoiceNumberPrefix}-${String(org.invoiceCounter).padStart(4, "0")}`;
+      const totalNet = netCents / 100;
+
+      return tx.invoice.create({
+        data: {
+          organizationId,
+          customerId: customer.id,
+          number,
+          serviceDate: dayToDate(data.serviceDay),
+          totalNet,
+          totalGross: grossFor(totalNet, org.taxMode, Number(org.vatRatePercent)),
+          taxMode: org.taxMode,
+          vatRatePercent: org.vatRatePercent,
+          items: { create: items },
+        },
+      });
+    });
+
+    await archiveEInvoices(organizationId, [invoice.id]);
+    revalidatePath("/rechnungen");
+    return { success: true, id: invoice.id };
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : "Fehler beim Erstellen" };
   }
 }

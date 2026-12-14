@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { isoDay as isoDate } from "@/lib/dates";
 import type { InvoiceModel } from "./model";
-import { cents, missingFields, vatCentsFor } from "./model";
+import { cents, lineCents, missingFields, vatCentsFor } from "./model";
 import { buildZugferd, type PdfLook } from "./pdf";
 
 function addDays(isoDay: string, days: number) {
@@ -15,6 +15,8 @@ function loadInvoice(organizationId: string, id: string) {
     where: { id, organizationId },
     include: {
       organization: true,
+      customer: true,
+      items: { orderBy: { position: "asc" } },
       correctsInvoice: { include: { document: { select: { data: true } } } },
       order: {
         include: {
@@ -52,7 +54,8 @@ export function lookFor(org: LoadedInvoice["organization"]): PdfLook {
  */
 function buildModel(invoice: LoadedInvoice): { model: InvoiceModel; consistent: boolean } {
   const { organization: org, order } = invoice;
-  const customer = order.customer;
+  // frei erfasste Rechnungen haben einen eigenen Kunden, sonst den der Bestellung
+  const customer = (invoice.customer ?? order?.customer)!;
   const issueDate = isoDate(invoice.issuedAt);
   const netCents = cents(Number(invoice.totalNet));
   const storedGrossCents = cents(Number(invoice.totalGross));
@@ -150,6 +153,31 @@ function buildModel(invoice: LoadedInvoice): { model: InvoiceModel; consistent: 
     };
   }
 
+  if (!order) {
+    const lines = invoice.items.map((item) => ({
+      name: item.name,
+      description: item.description,
+      quantity: Number(item.quantity),
+      unit: item.unit,
+      unitPriceCents: cents(Number(item.unitPrice)),
+      material: null,
+      color: null,
+    }));
+    return {
+      model: {
+        ...head,
+        ...parties,
+        dueDate: addDays(issueDate, org.paymentTermDays),
+        correctionOf: null,
+        lines,
+        discountCents: 0,
+        voucherCents: 0,
+        shippingCents: 0,
+      },
+      consistent: grossMatches && lines.reduce((sum, l) => sum + lineCents(l), 0) === netCents,
+    };
+  }
+
   const lines = order.items.map((item) => {
     const material =
       item.material ??
@@ -164,7 +192,7 @@ function buildModel(invoice: LoadedInvoice): { model: InvoiceModel; consistent: 
       color: material?.color ?? null,
     };
   });
-  const itemsCents = lines.reduce((sum, l) => sum + l.quantity * l.unitPriceCents, 0);
+  const itemsCents = lines.reduce((sum, l) => sum + lineCents(l), 0);
   const discountCents = Math.min(cents(Number(invoice.discountAmount)), itemsCents);
   const voucherCents = cents(Number(invoice.voucherAmount));
   const shippingCents = cents(Number(invoice.shippingCost));
