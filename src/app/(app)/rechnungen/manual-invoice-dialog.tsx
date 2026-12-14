@@ -29,6 +29,8 @@ type Row = {
   description: string;
   quantity: number;
   unit: string;
+  /** Einheit wird selbst getippt */
+  ownUnit: boolean;
   unitPrice: number;
 };
 
@@ -38,6 +40,7 @@ const emptyRow = (key: number): Row => ({
   description: "",
   quantity: 1,
   unit: "HUR",
+  ownUnit: false,
   unitPrice: 0,
 });
 
@@ -197,14 +200,40 @@ export function ManualInvoiceDialog({
                   </label>
                   <label className="space-y-1">
                     <span className="text-muted-foreground block text-xs">Einheit</span>
-                    <NativeSelect className="w-28" value={row.unit} onChange={(e) => update(row.key, { unit: e.target.value })}>
+                    <NativeSelect
+                      className="w-28"
+                      value={row.ownUnit ? "own" : row.unit}
+                      onChange={(e) =>
+                        update(
+                          row.key,
+                          e.target.value === "own"
+                            ? { ownUnit: true, unit: "" }
+                            : { ownUnit: false, unit: e.target.value }
+                        )
+                      }
+                    >
                       {UNITS.map((u) => (
                         <option key={u.code} value={u.code}>
                           {u.label}
                         </option>
                       ))}
+                      <option value="own">eigene …</option>
                     </NativeSelect>
                   </label>
+                  {row.ownUnit && (
+                    <label className="space-y-1">
+                      <span className="text-muted-foreground block text-xs">Eigene Einheit</span>
+                      <Input
+                        className="w-28"
+                        placeholder="z.B. Seite"
+                        maxLength={20}
+                        value={row.unit}
+                        onChange={(e) => update(row.key, { unit: e.target.value })}
+                        required
+                        autoFocus
+                      />
+                    </label>
+                  )}
                   <label className="space-y-1">
                     <span className="text-muted-foreground block text-xs">Einzelpreis (€)</span>
                     <NumberInput className="w-24" value={row.unitPrice} onValueChange={(unitPrice) => update(row.key, { unitPrice })} />

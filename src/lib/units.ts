@@ -1,13 +1,25 @@
-/** Einheiten freier Rechnungspositionen: UN/ECE-Code für die E-Rechnung, Kürzel fürs PDF */
+/**
+ * Einheiten freier Rechnungspositionen: UN/ECE-Code für die E-Rechnung, Kürzel fürs
+ * PDF. Alles, was kein Code aus dieser Liste ist, gilt als selbst getippte Einheit.
+ */
 export const UNITS = [
-  { code: "C62", label: "Stück", short: "Stk" },
-  { code: "HUR", label: "Stunde", short: "Std." },
-  { code: "DAY", label: "Tag", short: "Tage" },
-  { code: "MON", label: "Monat", short: "Monate" },
-  { code: "LS", label: "pauschal", short: "pausch." },
+  { code: "C62", label: "Stück", one: "Stk", many: "Stk" },
+  { code: "HUR", label: "Stunde", one: "Std.", many: "Std." },
+  { code: "DAY", label: "Tag", one: "Tag", many: "Tage" },
+  { code: "MON", label: "Monat", one: "Monat", many: "Monate" },
+  { code: "ANN", label: "Jahr", one: "Jahr", many: "Jahre" },
+  { code: "LS", label: "pauschal", one: "pausch.", many: "pausch." },
 ] as const;
 
-export const unitCodes = UNITS.map((u) => u.code) as [string, ...string[]];
+const known = (unit: string) => UNITS.find((u) => u.code === unit);
 
-export const unitShort = (code: string | undefined) =>
-  UNITS.find((u) => u.code === code)?.short ?? "";
+export function unitShort(unit: string, quantity: number) {
+  const entry = known(unit);
+  if (!entry) return unit;
+  return Math.abs(quantity) === 1 ? entry.one : entry.many;
+}
+
+/** Die E-Rechnung erlaubt nur Codes: eigene Einheiten zählen dort als "Stück" */
+export const unitCode = (unit: string | undefined) => (unit && known(unit)?.code) || "C62";
+
+export const customUnit = (unit: string | undefined) => (unit && !known(unit) ? unit : null);

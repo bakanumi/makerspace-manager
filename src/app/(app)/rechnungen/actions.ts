@@ -8,7 +8,6 @@ import { requireOrgId } from "@/lib/session";
 import { dayToDate, isValidDay } from "@/lib/dates";
 import { archiveEInvoices } from "@/lib/einvoice/invoice";
 import { cents, lineCents, vatCentsFor } from "@/lib/einvoice/model";
-import { unitCodes } from "@/lib/units";
 import { isLatestNumber } from "@/lib/invoice-number";
 
 export type InvoiceState = { error?: string; success?: boolean; id?: string };
@@ -296,7 +295,7 @@ const manualInvoiceSchema = z.object({
         name: z.string().trim().min(1, "Jede Position braucht eine Bezeichnung").max(200),
         description: z.string().trim().max(1000).optional(),
         quantity: z.number().min(0.001, "Die Menge muss größer als 0 sein").max(100000),
-        unit: z.enum(unitCodes),
+        unit: z.string().trim().min(1, "Bei einer Position fehlt die Einheit").max(20),
         unitPrice: z.number().min(0).max(1000000),
       })
     )
