@@ -6,6 +6,7 @@ import { requireOrgId } from "@/lib/session";
 import { dayToDate, isValidDay } from "@/lib/dates";
 import { archiveEInvoices } from "@/lib/einvoice/invoice";
 import { cents, vatCentsFor } from "@/lib/einvoice/model";
+import { isLatestNumber } from "@/lib/invoice-number";
 
 export type InvoiceState = { error?: string; success?: boolean; id?: string };
 
@@ -225,5 +226,41 @@ export async function reissueInvoiceForOrder(orderId: string): Promise<InvoiceSt
     return { success: true, id: invoice.id };
   } catch (err) {
     return { error: err instanceof Error ? err.message : "Fehler beim Aktualisieren" };
+  }
+}
+
+/**
+ * Löscht die zuletzt ausgestellte Rechnung und gibt ihre Nummer wieder frei. Nur für
+ * Rechnungen, die noch nicht verschickt wurden. Bei allen älteren würde eine Lücke
+ * im Nummernkreis entstehen, dort bleibt nur die Stornorechnung.
+ */
+export async function deleteLatestInvoice(invoiceId: string): Promise<InvoiceState> {
+  const organizationId = await requireOrgId();
+
+  try {
+    await prisma.$transaction(async (tx) => {
+      const org = await tx.organization.findUniqueOrThrow({ where: { id: organizationId } });
+      const invoice = await tx.invoice.findUniqueOrThrow({
+        where: { id: invoiceId, organizationId },
+      });
+      if (!isLatestNumber(invoice.number, org.invoiceCounter)) {
+        throw new Error("Nur die neueste Rechnung kann gelöscht werden");
+      }
+
+      // bedingt: falls gleichzeitig eine neue Rechnung entstand, wird abgebrochen
+      const released = await tx.organization.updateMany({
+        where: { id: organizationId, invoiceCounter: org.invoiceCounter },
+        data: { invoiceCounter: org.invoiceCounter - 1 },
+      });
+      if (released.count !== 1) throw new Error("Bitte versuche es noch einmal");
+
+      // die gespeicherte E-Rechnung wird mitgelöscht (Cascade)
+      await tx.invoice.delete({ where: { id: invoiceId } });
+    });
+
+    revalidatePath("/rechnungen");
+    return { success: true };
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : "Fehler beim Löschen" };
   }
 }
