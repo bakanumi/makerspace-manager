@@ -9,6 +9,8 @@ import { dayToDate, isValidDay } from "@/lib/dates";
 import { archiveEInvoices } from "@/lib/einvoice/invoice";
 import { cents, lineCents, vatCentsFor } from "@/lib/einvoice/model";
 import { isLatestNumber } from "@/lib/invoice-number";
+import { redeemCoupon } from "@/lib/coupon";
+import { discountCentsFor } from "@/lib/discount";
 
 export type InvoiceState = { error?: string; success?: boolean; id?: string };
 
@@ -111,6 +113,12 @@ export async function createCorrectionInvoice(originalInvoiceId: string): Promis
       }
 
       const number = await takeInvoiceNumber(tx, organizationId, original.senderId);
+      if (original.couponId) {
+        await tx.coupon.update({
+          where: { id: original.couponId },
+          data: { usedCount: { decrement: 1 } },
+        });
+      }
 
       return tx.invoice.create({
         data: {
@@ -118,6 +126,7 @@ export async function createCorrectionInvoice(originalInvoiceId: string): Promis
           senderId: original.senderId,
           orderId: original.orderId,
           customerId: original.customerId,
+          couponId: original.couponId,
           number,
           serviceDate: original.serviceDate ?? original.issuedAt,
           totalNet: original.totalNet.negated(),
@@ -274,6 +283,14 @@ export async function deleteLatestInvoice(invoiceId: string): Promise<InvoiceSta
           });
       if (released.count !== 1) throw new Error("Bitte versuche es noch einmal");
 
+      // Einlösung des Rabattcodes zurücknehmen (beim Storno: wieder anrechnen)
+      if (invoice.couponId) {
+        await tx.coupon.update({
+          where: { id: invoice.couponId },
+          data: { usedCount: { increment: invoice.correctsInvoiceId ? 1 : -1 } },
+        });
+      }
+
       // die gespeicherte E-Rechnung wird mitgelöscht (Cascade)
       await tx.invoice.delete({ where: { id: invoiceId } });
     });
@@ -301,6 +318,13 @@ const manualInvoiceSchema = z.object({
     )
     .min(1, "Mindestens eine Position nötig")
     .max(100),
+  discount: z
+    .discriminatedUnion("type", [
+      z.object({ type: z.literal("PERCENT"), value: z.number().min(0).max(100, "Höchstens 100 %") }),
+      z.object({ type: z.literal("FIXED"), value: z.number().min(0).max(1000000) }),
+      z.object({ type: z.literal("CODE"), code: z.string().min(1) }),
+    ])
+    .nullable(),
 });
 
 export type ManualInvoiceInput = z.input<typeof manualInvoiceSchema>;
@@ -322,11 +346,10 @@ export async function createManualInvoice(input: ManualInvoiceInput): Promise<In
     unit: item.unit,
     unitPrice: cents(item.unitPrice) / 100,
   }));
-  const netCents = items.reduce(
+  const subtotalCents = items.reduce(
     (sum, i) => sum + lineCents({ quantity: i.quantity, unitPriceCents: cents(i.unitPrice) }),
     0
   );
-  if (netCents <= 0) return { error: "Der Rechnungsbetrag muss größer als 0 sein" };
 
   try {
     const invoice = await prisma.$transaction(async (tx) => {
@@ -334,6 +357,19 @@ export async function createManualInvoice(input: ManualInvoiceInput): Promise<In
         where: { id: data.customerId, organizationId },
       });
       if (!customer) throw new Error("Kunde nicht gefunden");
+
+      let discountCents = 0;
+      let couponId: string | null = null;
+      if (data.discount?.type === "CODE") {
+        const coupon = await redeemCoupon(tx, organizationId, data.discount.code);
+        discountCents = discountCentsFor(coupon.type, Number(coupon.value), subtotalCents);
+        couponId = coupon.id;
+      } else if (data.discount) {
+        discountCents = discountCentsFor(data.discount.type, data.discount.value, subtotalCents);
+      }
+      const netCents = subtotalCents - discountCents;
+      // wirft, damit auch eine schon gezählte Code-Einlösung zurückgenommen wird
+      if (netCents <= 0) throw new Error("Der Rechnungsbetrag muss größer als 0 sein");
 
       const org = await tx.organization.findUniqueOrThrow({ where: { id: organizationId } });
       const number = await takeInvoiceNumber(tx, organizationId, data.senderId);
@@ -348,6 +384,8 @@ export async function createManualInvoice(input: ManualInvoiceInput): Promise<In
           serviceDate: dayToDate(data.serviceDay),
           totalNet,
           totalGross: grossFor(totalNet, org.taxMode, Number(org.vatRatePercent)),
+          discountAmount: discountCents / 100,
+          couponId,
           taxMode: org.taxMode,
           vatRatePercent: org.vatRatePercent,
           items: { create: items },

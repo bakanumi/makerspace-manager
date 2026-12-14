@@ -21,6 +21,7 @@ import {
 import { isoDay } from "@/lib/dates";
 import { formatCurrency } from "@/lib/format";
 import { UNITS } from "@/lib/units";
+import { discountCentsFor } from "@/lib/discount";
 import { createManualInvoice } from "./actions";
 
 type Row = {
@@ -51,12 +52,14 @@ export function ManualInvoiceDialog({
   taxMode,
   mainName,
   sender,
+  coupons,
 }: {
   customers: { id: string; name: string }[];
   taxMode: "KLEINUNTERNEHMER" | "REGELBESTEUERUNG";
   mainName: string;
   /** zweiter Firmenname, falls eingerichtet */
   sender: { id: string; name: string } | null;
+  coupons: { code: string; type: "PERCENT" | "FIXED"; value: number }[];
 }) {
   const [open, setOpen] = useState(false);
   const [customerId, setCustomerId] = useState("");
@@ -64,9 +67,19 @@ export function ManualInvoiceDialog({
   const [senderId, setSenderId] = useState(sender?.id ?? "");
   const [serviceDay, setServiceDay] = useState("");
   const [rows, setRows] = useState<Row[]>([emptyRow(1)]);
+  // "" = kein Rabatt, "PERCENT", "FIXED" oder "code:<Rabattcode>"
+  const [discount, setDiscount] = useState("");
+  const [discountValue, setDiscountValue] = useState(0);
   const [isPending, startTransition] = useTransition();
 
-  const total = rows.reduce((sum, row) => sum + lineTotal(row), 0);
+  const subtotalCents = Math.round(rows.reduce((sum, row) => sum + lineTotal(row), 0) * 100);
+  const coupon = coupons.find((c) => discount === `code:${c.code}`);
+  const discountCents = coupon
+    ? discountCentsFor(coupon.type, coupon.value, subtotalCents)
+    : discount === "PERCENT" || discount === "FIXED"
+      ? discountCentsFor(discount, discountValue, subtotalCents)
+      : 0;
+  const total = (subtotalCents - discountCents) / 100;
   const net = taxMode === "REGELBESTEUERUNG";
 
   const handleOpenChange = (next: boolean) => {
@@ -90,6 +103,11 @@ export function ManualInvoiceDialog({
       const res = await createManualInvoice({
         customerId,
         senderId: senderId || null,
+        discount: coupon
+          ? { type: "CODE", code: coupon.code }
+          : discount === "PERCENT" || discount === "FIXED"
+            ? { type: discount, value: discountValue }
+            : null,
         serviceDay,
         items: rows.map((row) => ({
           name: row.name,
@@ -104,6 +122,8 @@ export function ManualInvoiceDialog({
         setCustomerId("");
         setServiceDay("");
         setRows([emptyRow(1)]);
+        setDiscount("");
+        setDiscountValue(0);
         setOpen(false);
       } else {
         toast.error(res.error ?? "Fehler beim Erstellen");
@@ -246,6 +266,40 @@ export function ManualInvoiceDialog({
               <Plus className="h-4 w-4" />
               Position hinzufügen
             </Button>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="mi-discount">Rabatt</Label>
+            <div className="flex gap-2">
+              <NativeSelect
+                id="mi-discount"
+                className="min-w-0 flex-1"
+                value={discount}
+                onChange={(e) => setDiscount(e.target.value)}
+              >
+                <option value="">Kein Rabatt</option>
+                <option value="PERCENT">in Prozent</option>
+                <option value="FIXED">Betrag in €</option>
+                {coupons.map((c) => (
+                  <option key={c.code} value={`code:${c.code}`}>
+                    Code {c.code} (−{c.type === "PERCENT" ? `${c.value} %` : formatCurrency(c.value)})
+                  </option>
+                ))}
+              </NativeSelect>
+              {(discount === "PERCENT" || discount === "FIXED") && (
+                <NumberInput
+                  className="w-24"
+                  aria-label={discount === "PERCENT" ? "Rabatt in Prozent" : "Rabatt in Euro"}
+                  value={discountValue}
+                  onValueChange={setDiscountValue}
+                />
+              )}
+            </div>
+            {discountCents > 0 && (
+              <p className="text-muted-foreground text-sm">
+                Zwischensumme {formatCurrency(subtotalCents / 100)}, Rabatt −{formatCurrency(discountCents / 100)}
+              </p>
+            )}
           </div>
 
           <DialogActions className="justify-between">

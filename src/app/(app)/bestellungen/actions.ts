@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
+import { redeemCoupon } from "@/lib/coupon";
 import { requireOrgId } from "@/lib/session";
 import { dayToDate, isoDay, isValidDay } from "@/lib/dates";
 import type { Prisma } from "@/generated/prisma/client";
@@ -225,22 +226,12 @@ async function applyDiscountAndShipping(
   let couponId: string | null = null;
   let discountAmount = 0;
   if (data.couponCode) {
-    const coupon = await tx.coupon.findUnique({
-      where: { organizationId_code: { organizationId, code: data.couponCode.trim() } },
-    });
-    if (!coupon || !coupon.active) throw new Error("Rabattcode ungültig");
-    const now = new Date();
-    if (coupon.validFrom && now < coupon.validFrom) throw new Error("Rabattcode noch nicht gültig");
-    if (coupon.validUntil && now > coupon.validUntil) throw new Error("Rabattcode abgelaufen");
-    if (coupon.maxUses !== null && coupon.usedCount >= coupon.maxUses) {
-      throw new Error("Rabattcode wurde bereits zu oft verwendet");
-    }
+    const coupon = await redeemCoupon(tx, organizationId, data.couponCode);
     discountAmount =
       coupon.type === "PERCENT"
         ? subtotal * (Number(coupon.value) / 100)
         : Math.min(Number(coupon.value), subtotal);
     couponId = coupon.id;
-    await tx.coupon.update({ where: { id: coupon.id }, data: { usedCount: { increment: 1 } } });
   }
 
   const remainingAfterDiscount = Math.max(0, subtotal - discountAmount) + shippingCost;

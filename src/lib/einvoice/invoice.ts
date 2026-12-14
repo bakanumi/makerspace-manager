@@ -173,11 +173,14 @@ function buildModel(invoice: LoadedInvoice): { model: InvoiceModel; consistent: 
         dueDate: addDays(issueDate, org.paymentTermDays),
         correctionOf: null,
         lines,
-        discountCents: 0,
+        discountCents: cents(Number(invoice.discountAmount)),
         voucherCents: 0,
         shippingCents: 0,
       },
-      consistent: grossMatches && lines.reduce((sum, l) => sum + lineCents(l), 0) === netCents,
+      consistent:
+        grossMatches &&
+        lines.reduce((sum, l) => sum + lineCents(l), 0) - cents(Number(invoice.discountAmount)) ===
+          netCents,
     };
   }
 

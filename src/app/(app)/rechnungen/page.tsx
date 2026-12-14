@@ -62,6 +62,19 @@ export default async function RechnungenPage() {
     select: { id: true, name: true },
   });
 
+  // nur Rabattcodes, die sich gerade einlösen lassen
+  const now = new Date();
+  const coupons = (
+    await prisma.coupon.findMany({ where: { organizationId, active: true }, orderBy: { code: "asc" } })
+  )
+    .filter(
+      (c) =>
+        (!c.validFrom || c.validFrom <= now) &&
+        (!c.validUntil || c.validUntil >= now) &&
+        (c.maxUses === null || c.usedCount < c.maxUses)
+    )
+    .map((c) => ({ code: c.code, type: c.type, value: Number(c.value) }));
+
   const latestInvoiceIdByOrder = new Map<string, string>();
   for (const inv of invoices) {
     if (inv.orderId && !latestInvoiceIdByOrder.has(inv.orderId)) {
@@ -83,6 +96,7 @@ export default async function RechnungenPage() {
           taxMode={org.taxMode}
           mainName={org.name}
           sender={sender}
+          coupons={coupons}
         />
       </div>
 
